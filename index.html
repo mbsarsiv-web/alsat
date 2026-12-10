@@ -10,612 +10,122 @@
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
-    :root {
-      --bg: #0b1120;
-      --panel: #111827;
-      --panel-2: #1e293b;
-      --border: #263248;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --buy: #22c55e;
-      --buy-bg: rgba(34, 197, 94, 0.14);
-      --sell: #ef4444;
-      --sell-bg: rgba(239, 68, 68, 0.14);
-      --ipo: #38bdf8;
-      --ipo-bg: rgba(56, 189, 248, 0.15);
-      --fund: #f59e0b;
-      --fund-bg: rgba(245, 158, 11, 0.15);
-      --accent: #3b82f6;
-      --gold: #fbbf24;
-      --usd: #4ade80;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    html, body {
-      height: 100dvh;
-      overflow: hidden;
-      background: var(--bg);
-      color: var(--text);
-      font-family: 'Google Sans Text', 'Inter', system-ui, -apple-system, sans-serif;
-      font-size: 14px;
-    }
-
-    .app {
-      display: flex;
-      flex-direction: column;
-      height: 100dvh;
-      padding: 10px 14px;
-      gap: 8px;
-    }
-
-    .topbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 14px;
-      flex-shrink: 0;
-    }
-
-    .brand-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .brand h1 {
-      font-size: 16px;
-      font-weight: 800;
-      letter-spacing: 0.2px;
-    }
-
-    .brand small {
-      color: var(--muted);
-      font-size: 11px;
-      font-weight: 600;
-      display: block;
-    }
-
-    .top-actions {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-
-    .btn {
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 11px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: 0.15s;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-
-    .btn:hover { background: #2c3c56; }
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
-    .btn-upload { background: #16a34a; border-color: #16a34a; color: #fff; }
-    .btn-upload:hover { background: #15803d; }
-    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .btn-primary:hover { background: #2563eb; }
-    .btn-split-on { background: rgba(168, 85, 247, 0.22); border-color: #a855f7; color: #e9d5ff; }
-    .btn-split-off { background: var(--panel-2); border-color: var(--border); color: var(--muted); }
-    .btn-danger { background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
-    .btn-danger:hover { background: var(--sell); color: #fff; }
-    .btn-sm { padding: 4px 8px; font-size: 11px; }
-    .btn-key { padding: 8px 9px; font-size: 13px; }
-    .btn-key.ok { border-color: rgba(34, 197, 94, 0.55); color: var(--buy); }
-    .btn-key.missing { border-color: rgba(245, 158, 11, 0.65); color: var(--fund); }
-
-    .pill {
-      padding: 1px 6px;
-      border-radius: 99px;
-      font-size: 10px;
-      font-weight: 800;
-    }
-    .pill-ok { background: var(--buy-bg); color: var(--buy); }
-    .pill-warn { background: var(--sell-bg); color: var(--sell); }
-    .pill-wait { background: var(--fund-bg); color: var(--fund); }
-
-    /* Ana Görünüm Sekmeleri */
-    .main-nav {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      flex-shrink: 0;
-    }
-
-    .nav-tabs {
-      display: inline-flex;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 4px;
-      gap: 4px;
-    }
-
-    .nav-tab {
-      background: transparent;
-      color: var(--muted);
-      border: none;
-      border-radius: 7px;
-      padding: 8px 16px;
-      font-size: 13px;
-      font-weight: 800;
-      cursor: pointer;
-      transition: 0.15s;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .nav-tab:hover { color: #fff; }
-    .nav-tab.active {
-      background: var(--accent);
-      color: #ffffff;
-      box-shadow: 0 2px 10px rgba(59, 130, 246, 0.35);
-    }
-
-    .rate-strip {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--muted);
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px 12px;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .rate-strip b.usd { color: var(--usd); }
-    .rate-strip b.gold { color: var(--gold); }
-
-    .progress-bar {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      background: rgba(59, 130, 246, 0.16);
-      border: 1px solid rgba(59, 130, 246, 0.5);
-      color: #e0f2fe;
-      border-radius: 8px;
-      padding: 8px 14px;
-      font-size: 13px;
-      font-weight: 700;
-      flex-shrink: 0;
-    }
-
-    .progress-bar.show { display: flex; }
-    .progress-bar.done { background: rgba(34, 197, 94, 0.16); border-color: rgba(34, 197, 94, 0.5); color: #dcfce7; }
-    .progress-bar.err { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.5); color: #fee2e2; }
-
-    .spinner {
-      width: 15px;
-      height: 15px;
-      border: 2px solid rgba(255,255,255,0.3);
-      border-top-color: #fff;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-      flex-shrink: 0;
-    }
-
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    .kpis {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(115px, 1fr));
-      gap: 8px;
-      flex: 1;
-      max-width: 680px;
-    }
-
-    .kpi {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px 10px;
-    }
-
-    .kpi-label {
-      font-size: 10px;
-      font-weight: 700;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-
-    .kpi-val {
-      font-size: 14px;
-      font-weight: 800;
-      margin-top: 2px;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .kpi-sub {
-      font-size: 10px;
-      color: var(--muted);
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* Sekme Görünümleri */
-    .view-section {
-      display: none;
-      flex-direction: column;
-      flex: 1;
-      min-height: 0;
-      gap: 8px;
-    }
-    .view-section.active { display: flex; }
-
-    .filters {
-      display: grid;
-      grid-template-columns: 1.5fr repeat(4, 1fr) auto;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-
-    .filters-port {
-      display: grid;
-      grid-template-columns: 1.5fr repeat(3, 1fr) auto;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-
-    .filters input, .filters select,
-    .filters-port input, .filters-port select {
-      background: var(--panel);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 13px;
-      font-weight: 600;
-      outline: none;
-    }
-
-    .filters input:focus, .filters select:focus,
-    .filters-port input:focus, .filters-port select:focus { border-color: var(--accent); }
-
-    .table-wrap {
-      flex: 1;
-      min-height: 0;
-      overflow: auto;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-variant-numeric: tabular-nums;
-    }
-
-    thead th {
-      position: sticky;
-      top: 0;
-      z-index: 5;
-      background: #162033;
-      color: #cbd5e1;
-      font-size: 11px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-      padding: 10px 9px;
-      border-bottom: 2px solid var(--border);
-      cursor: pointer;
-      user-select: none;
-      white-space: nowrap;
-      text-align: left;
-    }
-
-    thead th.num, tbody td.num, tfoot td.num { text-align: right; }
-    thead th:hover { color: #ffffff; }
-
-    tbody tr {
-      border-bottom: 1px solid rgba(38, 50, 72, 0.7);
-      transition: background 0.12s;
-    }
-
-    tbody tr:nth-child(even) { background: rgba(30, 41, 59, 0.28); }
-    tbody tr:hover { background: rgba(59, 130, 246, 0.15); }
-
-    tbody td {
-      padding: 8px 9px;
-      font-weight: 600;
-      white-space: nowrap;
-    }
-
-    tfoot td {
-      position: sticky;
-      bottom: 0;
-      z-index: 4;
-      background: #162033;
-      border-top: 2px solid var(--border);
-      padding: 9px;
-      font-weight: 800;
-      white-space: nowrap;
-      color: #ffffff;
-    }
-
-    .badge {
-      display: inline-block;
-      padding: 3px 7px;
-      border-radius: 6px;
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.3px;
-    }
-
-    .b-alis { color: var(--buy); background: var(--buy-bg); }
-    .b-satis { color: var(--sell); background: var(--sell-bg); }
-    .b-ipo { color: var(--ipo); background: var(--ipo-bg); }
-    .b-fon { color: var(--fund); background: var(--fund-bg); }
-
-    .split-tag {
-      display: inline-block;
-      margin-left: 4px;
-      padding: 1px 5px;
-      border-radius: 4px;
-      font-size: 10px;
-      font-weight: 800;
-      background: rgba(168, 85, 247, 0.22);
-      color: #d8b4fe;
-    }
-
-    .kurum-is { color: #60a5fa; }
-    .kurum-oyak { color: #c084fc; }
-    .kurum-diger { color: #38bdf8; }
-    .hisse-kod { font-weight: 800; color: #ffffff; }
-    .hisse-link {
-      font-weight: 800;
-      color: #ffffff;
-      cursor: pointer;
-      text-decoration: none;
-    }
-    .hisse-link:hover { color: #60a5fa; text-decoration: underline; }
-    .usd-col { color: var(--usd); font-weight: 700; }
-    .gold-col { color: var(--gold); font-weight: 700; }
-    .pos { color: var(--buy); font-weight: 800; }
-    .neg { color: var(--sell); font-weight: 800; }
-    .neu { color: var(--muted); font-weight: 700; }
-
-    .sub-eq {
-      display: block;
-      font-size: 10px;
-      color: var(--muted);
-      font-weight: 600;
-    }
-
-    .weight-wrap {
-      display: inline-flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 3px;
-      min-width: 58px;
-    }
-
-    .weight-bar {
-      width: 54px;
-      height: 4px;
-      background: #1e293b;
-      border-radius: 99px;
-      overflow: hidden;
-    }
-
-    .weight-fill {
-      height: 100%;
-      background: linear-gradient(90deg, #3b82f6, #38bdf8);
-      border-radius: 99px;
-    }
-
-    .status {
-      padding: 40px 20px;
-      text-align: center;
-      color: var(--muted);
-      font-weight: 600;
-    }
-
-    .drop-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(11, 17, 32, 0.88);
-      border: 3px dashed #22c55e;
-      z-index: 300;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      flex-direction: column;
-      gap: 10px;
-      pointer-events: none;
-    }
-
-    .drop-overlay.show { display: flex; }
-    .drop-overlay h2 { font-size: 22px; color: #4ade80; }
-    .drop-overlay p { color: #cbd5e1; font-weight: 600; }
-
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(2, 6, 23, 0.8);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 150;
-      padding: 14px;
-    }
-
-    .modal-backdrop.open { display: flex; }
-
-    .modal {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      width: 100%;
-      max-width: 520px;
-      max-height: 90dvh;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-
-    .modal.modal-lg { max-width: 900px; }
-
-    .modal-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px 16px;
-      border-bottom: 1px solid var(--border);
-      background: #162033;
-      flex-shrink: 0;
-    }
-
-    .modal-head h2 { font-size: 15px; font-weight: 800; }
-
-    .tabs {
-      display: flex;
-      gap: 6px;
-      padding: 8px 16px 0;
-      border-bottom: 1px solid var(--border);
-      background: var(--panel);
-      flex-shrink: 0;
-    }
-
-    .tab-btn {
-      background: transparent;
-      color: var(--muted);
-      border: none;
-      border-bottom: 2px solid transparent;
-      padding: 8px 12px;
-      font-size: 12px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-
-    .tab-btn.active { color: #fff; border-bottom-color: var(--accent); }
-
-    .modal-body {
-      padding: 14px 16px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .tab-pane { display: none; flex-direction: column; gap: 12px; }
-    .tab-pane.active { display: flex; }
-
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-    }
-
-    .split-form {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr 1fr auto;
-      gap: 8px;
-      align-items: end;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px;
-    }
-
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .field label {
-      font-size: 10px;
-      font-weight: 700;
-      color: var(--muted);
-      text-transform: uppercase;
-    }
-
-    .field input, .field select {
-      background: #0d1526;
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 8px 9px;
-      font-size: 13px;
-      font-weight: 600;
-      outline: none;
-    }
-
-    .field input:focus, .field select:focus { border-color: var(--accent); }
-
-    .audit-kpis {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-    }
-
-    .audit-box {
-      max-height: 46dvh;
-      overflow: auto;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: #0d1526;
-    }
-
-    .audit-box table th, .audit-box table td {
-      padding: 7px 9px;
-      font-size: 12px;
-    }
-
-    .inp-real {
-      width: 96px;
-      background: var(--panel-2);
-      color: #fff;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 4px 6px;
-      font-size: 12px;
-      font-weight: 700;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .inp-real:focus { border-color: var(--accent); outline: none; }
-
-    .hint {
-      font-size: 12px;
-      color: #cbd5e1;
-      line-height: 1.5;
-      background: rgba(59, 130, 246, 0.12);
-      border: 1px solid rgba(59, 130, 246, 0.35);
-      border-radius: 8px;
-      padding: 10px;
-    }
-
-    @media (max-width: 960px) {
-      .kpis, .audit-kpis { grid-template-columns: repeat(2, 1fr); }
-      .filters, .filters-port { grid-template-columns: repeat(2, 1fr); }
-      .form-grid, .split-form { grid-template-columns: 1fr; }
-      .app { padding: 8px; gap: 6px; }
-      tbody td, thead th, tfoot td { padding: 7px 6px; font-size: 12px; }
+    :root{--bg:#0b1120;--panel:#111827;--panel-2:#1e293b;--border:#263248;--text:#f8fafc;--muted:#94a3b8;--buy:#22c55e;--buy-bg:rgba(34,197,94,.14);--sell:#ef4444;--sell-bg:rgba(239,68,68,.14);--ipo:#38bdf8;--ipo-bg:rgba(56,189,248,.15);--fund:#f59e0b;--fund-bg:rgba(245,158,11,.15);--accent:#3b82f6;--gold:#fbbf24;--usd:#4ade80}
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{height:100dvh;overflow:hidden;background:var(--bg);color:var(--text);font-family:'Google Sans Text','Inter',system-ui,-apple-system,sans-serif;font-size:14px}
+    .app{display:flex;flex-direction:column;height:100dvh;padding:10px 14px;gap:8px}
+    .topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:10px 14px;flex-shrink:0}
+    .brand-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .brand h1{font-size:16px;font-weight:800;letter-spacing:.2px}
+    .brand small{color:var(--muted);font-size:11px;font-weight:600;display:block}
+    .top-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+    .btn{background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 11px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;transition:.15s;display:inline-flex;align-items:center;gap:5px}
+    .btn:hover{background:#2c3c56}
+    .btn:disabled{opacity:.55;cursor:not-allowed}
+    .btn-upload{background:#16a34a;border-color:#16a34a;color:#fff}
+    .btn-upload:hover{background:#15803d}
+    .btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+    .btn-primary:hover{background:#2563eb}
+    .btn-split-on{background:rgba(168,85,247,.22);border-color:#a855f7;color:#e9d5ff}
+    .btn-split-off{background:var(--panel-2);border-color:var(--border);color:var(--muted)}
+    .btn-danger{background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.4);color:#fca5a5}
+    .btn-danger:hover{background:var(--sell);color:#fff}
+    .btn-sm{padding:4px 8px;font-size:11px}
+    .btn-key{padding:8px 9px;font-size:13px}
+    .btn-key.ok{border-color:rgba(34,197,94,.55);color:var(--buy)}
+    .btn-key.missing{border-color:rgba(245,158,11,.65);color:var(--fund)}
+    .pill{padding:1px 6px;border-radius:99px;font-size:10px;font-weight:800}
+    .pill-ok{background:var(--buy-bg);color:var(--buy)}
+    .pill-warn{background:var(--sell-bg);color:var(--sell)}
+    .pill-wait{background:var(--fund-bg);color:var(--fund)}
+    .main-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;flex-shrink:0}
+    .nav-tabs{display:inline-flex;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:4px;gap:4px}
+    .nav-tab{background:transparent;color:var(--muted);border:none;border-radius:7px;padding:8px 16px;font-size:13px;font-weight:800;cursor:pointer;transition:.15s;display:inline-flex;align-items:center;gap:6px}
+    .nav-tab:hover{color:#fff}
+    .nav-tab.active{background:var(--accent);color:#fff;box-shadow:0 2px 10px rgba(59,130,246,.35)}
+    .rate-strip{display:flex;align-items:center;gap:12px;font-size:12px;font-weight:700;color:var(--muted);background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:6px 12px;font-variant-numeric:tabular-nums}
+    .rate-strip b.usd{color:var(--usd)}
+    .rate-strip b.gold{color:var(--gold)}
+    .progress-bar{display:none;align-items:center;justify-content:space-between;gap:10px;background:rgba(59,130,246,.16);border:1px solid rgba(59,130,246,.5);color:#e0f2fe;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:700;flex-shrink:0}
+    .progress-bar.show{display:flex}
+    .progress-bar.done{background:rgba(34,197,94,.16);border-color:rgba(34,197,94,.5);color:#dcfce7}
+    .progress-bar.err{background:rgba(239,68,68,.16);border-color:rgba(239,68,68,.5);color:#fee2e2}
+    .spinner{width:15px;height:15px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .kpis{display:grid;grid-template-columns:repeat(4,minmax(115px,1fr));gap:8px;flex:1;max-width:680px}
+    .kpi{background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:6px 10px}
+    .kpi-label{font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted)}
+    .kpi-val{font-size:14px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}
+    .kpi-sub{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
+    .view-section{display:none;flex-direction:column;flex:1;min-height:0;gap:8px}
+    .view-section.active{display:flex}
+    .filters{display:grid;grid-template-columns:1.5fr repeat(4,1fr) auto;gap:8px;flex-shrink:0}
+    .filters-port{display:grid;grid-template-columns:1.5fr repeat(3,1fr) auto;gap:8px;flex-shrink:0}
+    .filters input,.filters select,.filters-port input,.filters-port select{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:13px;font-weight:600;outline:none}
+    .filters input:focus,.filters select:focus,.filters-port input:focus,.filters-port select:focus{border-color:var(--accent)}
+    .table-wrap{flex:1;min-height:0;overflow:auto;background:var(--panel);border:1px solid var(--border);border-radius:10px}
+    table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+    thead th{position:sticky;top:0;z-index:5;background:#162033;color:#cbd5e1;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;padding:10px 9px;border-bottom:2px solid var(--border);cursor:pointer;user-select:none;white-space:nowrap;text-align:left}
+    thead th.num,tbody td.num,tfoot td.num{text-align:right}
+    thead th:hover{color:#fff}
+    tbody tr{border-bottom:1px solid rgba(38,50,72,.7);transition:background .12s}
+    tbody tr:nth-child(even){background:rgba(30,41,59,.28)}
+    tbody tr:hover{background:rgba(59,130,246,.15)}
+    tbody td{padding:8px 9px;font-weight:600;white-space:nowrap}
+    tfoot td{position:sticky;bottom:0;z-index:4;background:#162033;border-top:2px solid var(--border);padding:9px;font-weight:800;white-space:nowrap;color:#fff}
+    .badge{display:inline-block;padding:3px 7px;border-radius:6px;font-size:11px;font-weight:800;letter-spacing:.3px}
+    .b-alis{color:var(--buy);background:var(--buy-bg)}
+    .b-satis{color:var(--sell);background:var(--sell-bg)}
+    .b-ipo{color:var(--ipo);background:var(--ipo-bg)}
+    .b-fon{color:var(--fund);background:var(--fund-bg)}
+    .split-tag{display:inline-block;margin-left:4px;padding:1px 5px;border-radius:4px;font-size:10px;font-weight:800;background:rgba(168,85,247,.22);color:#d8b4fe}
+    .kurum-is{color:#60a5fa}.kurum-oyak{color:#c084fc}.kurum-diger{color:#38bdf8}
+    .hisse-kod{font-weight:800;color:#fff}
+    .hisse-link{font-weight:800;color:#fff;cursor:pointer;text-decoration:none}
+    .hisse-link:hover{color:#60a5fa;text-decoration:underline}
+    .usd-col{color:var(--usd);font-weight:700}
+    .gold-col{color:var(--gold);font-weight:700}
+    .pos{color:var(--buy);font-weight:800}.neg{color:var(--sell);font-weight:800}.neu{color:var(--muted);font-weight:700}
+    .sub-eq{display:block;font-size:10px;color:var(--muted);font-weight:600}
+    .weight-wrap{display:inline-flex;flex-direction:column;align-items:flex-end;gap:3px;min-width:58px}
+    .weight-bar{width:54px;height:4px;background:#1e293b;border-radius:99px;overflow:hidden}
+    .weight-fill{height:100%;background:linear-gradient(90deg,#3b82f6,#38bdf8);border-radius:99px}
+    .status{padding:40px 20px;text-align:center;color:var(--muted);font-weight:600}
+    .drop-overlay{position:fixed;inset:0;background:rgba(11,17,32,.88);border:3px dashed #22c55e;z-index:300;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;pointer-events:none}
+    .drop-overlay.show{display:flex}
+    .drop-overlay h2{font-size:22px;color:#4ade80}
+    .drop-overlay p{color:#cbd5e1;font-weight:600}
+    .modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,.8);display:none;align-items:center;justify-content:center;z-index:150;padding:14px}
+    .modal-backdrop.open{display:flex}
+    .modal{background:var(--panel);border:1px solid var(--border);border-radius:12px;width:100%;max-width:520px;max-height:90dvh;display:flex;flex-direction:column;overflow:hidden}
+    .modal.modal-lg{max-width:900px}
+    .modal-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border);background:#162033;flex-shrink:0}
+    .modal-head h2{font-size:15px;font-weight:800}
+    .tabs{display:flex;gap:6px;padding:8px 16px 0;border-bottom:1px solid var(--border);background:var(--panel);flex-shrink:0}
+    .tab-btn{background:transparent;color:var(--muted);border:none;border-bottom:2px solid transparent;padding:8px 12px;font-size:12px;font-weight:800;cursor:pointer}
+    .tab-btn.active{color:#fff;border-bottom-color:var(--accent)}
+    .modal-body{padding:14px 16px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+    .tab-pane{display:none;flex-direction:column;gap:12px}
+    .tab-pane.active{display:flex}
+    .form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+    .split-form{display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto;gap:8px;align-items:end;background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:10px}
+    .field{display:flex;flex-direction:column;gap:4px}
+    .field label{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase}
+    .field input,.field select{background:#0d1526;color:var(--text);border:1px solid var(--border);border-radius:7px;padding:8px 9px;font-size:13px;font-weight:600;outline:none}
+    .field input:focus,.field select:focus{border-color:var(--accent)}
+    .field input[readonly]{opacity:.7}
+    .audit-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+    .audit-box{max-height:46dvh;overflow:auto;border:1px solid var(--border);border-radius:8px;background:#0d1526}
+    .audit-box table th,.audit-box table td{padding:7px 9px;font-size:12px}
+    .inp-real{width:96px;background:var(--panel-2);color:#fff;border:1px solid var(--border);border-radius:6px;padding:4px 6px;font-size:12px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+    .inp-real:focus{border-color:var(--accent);outline:none}
+    .hint{font-size:12px;color:#cbd5e1;line-height:1.5;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.35);border-radius:8px;padding:10px}
+    @media (max-width:960px){
+      .kpis,.audit-kpis{grid-template-columns:repeat(2,1fr)}
+      .filters,.filters-port{grid-template-columns:repeat(2,1fr)}
+      .form-grid,.split-form{grid-template-columns:1fr}
+      .app{padding:8px;gap:6px}
+      tbody td,thead th,tfoot td{padding:7px 6px;font-size:12px}
     }
   </style>
 </head>
@@ -642,29 +152,11 @@
           <button class="btn btn-key missing" id="btnToken" type="button" title="GitHub Bağlantı Anahtarı">🔑</button>
         </div>
       </div>
-
-      <!-- KPI Kartları: Aktif sekmeye göre otomatik güncellenir -->
       <div class="kpis">
-        <div class="kpi">
-          <div class="kpi-label" id="kpi1Label">Aktif Pozisyon</div>
-          <div class="kpi-val" id="kpi1Val">-</div>
-          <div class="kpi-sub" id="kpi1Sub">-</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label" id="kpi2Label">Toplam Maliyet (TL)</div>
-          <div class="kpi-val" id="kpi2Val">-</div>
-          <div class="kpi-sub" id="kpi2Sub">-</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label" id="kpi3Label">Güncel Değer (TL)</div>
-          <div class="kpi-val" id="kpi3Val">-</div>
-          <div class="kpi-sub" id="kpi3Sub">-</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label" id="kpi4Label">Kâr / Zarar</div>
-          <div class="kpi-val" id="kpi4Val">-</div>
-          <div class="kpi-sub" id="kpi4Sub">-</div>
-        </div>
+        <div class="kpi"><div class="kpi-label" id="kpi1Label">Aktif Pozisyon</div><div class="kpi-val" id="kpi1Val">-</div><div class="kpi-sub" id="kpi1Sub">-</div></div>
+        <div class="kpi"><div class="kpi-label" id="kpi2Label">Toplam Maliyet (TL)</div><div class="kpi-val" id="kpi2Val">-</div><div class="kpi-sub" id="kpi2Sub">-</div></div>
+        <div class="kpi"><div class="kpi-label" id="kpi3Label">Güncel Değer (TL)</div><div class="kpi-val" id="kpi3Val">-</div><div class="kpi-sub" id="kpi3Sub">-</div></div>
+        <div class="kpi"><div class="kpi-label" id="kpi4Label">Kâr / Zarar</div><div class="kpi-val" id="kpi4Val">-</div><div class="kpi-sub" id="kpi4Sub">-</div></div>
       </div>
     </header>
 
@@ -688,9 +180,6 @@
       </div>
     </div>
 
-    <!-- ==========================================
-         SEKME 1: PORTFÖY ÖZETİ (GÜNCEL LOT & MALİYET)
-         ========================================== -->
     <section class="view-section active" id="viewPortfolio">
       <div class="filters-port">
         <input type="text" id="pSearch" placeholder="Hisse kodu ara (ör. FROTO, AKSA)..." />
@@ -706,7 +195,6 @@
         </select>
         <button class="btn" id="btnPortReset" type="button">Sıfırla</button>
       </div>
-
       <div class="table-wrap">
         <table>
           <thead>
@@ -718,21 +206,16 @@
               <th data-pcol="guncel_fiyat" class="num">GÜNCEL FİYAT</th>
               <th data-pcol="guncel_deger_tl" class="num">GÜNCEL DEĞER</th>
               <th data-pcol="kz_tl" class="num">KÂR / ZARAR (TL)</th>
-              <th data-pcol="kz_usd_pct" class="num">REEL ($ / gr)</th>
+              <th data-pcol="kz_usd_pct" class="num">DOLAR / ALTIN GETİRİ</th>
               <th data-pcol="agirlik" class="num">AĞIRLIK</th>
             </tr>
           </thead>
-          <tbody id="portTbody">
-            <tr><td colspan="9" class="status">Portföy hesaplanıyor...</td></tr>
-          </tbody>
+          <tbody id="portTbody"><tr><td colspan="9" class="status">Portföy hesaplanıyor...</td></tr></tbody>
           <tfoot id="portTfoot"></tfoot>
         </table>
       </div>
     </section>
 
-    <!-- ==========================================
-         SEKME 2: İŞLEM GEÇMİŞİ (AL-SAT & GÜNLÜK KUR)
-         ========================================== -->
     <section class="view-section" id="viewLedger">
       <div class="filters">
         <input type="text" id="fSearch" placeholder="Hisse veya tarih ara (ör. FROTO, 2025, 2027)..." />
@@ -742,7 +225,6 @@
         <select id="fYil"><option value="">Tüm Yıllar</option></select>
         <button class="btn" id="btnReset" type="button">Sıfırla</button>
       </div>
-
       <div class="table-wrap">
         <table>
           <thead>
@@ -759,15 +241,12 @@
               <th style="text-align:center;cursor:default;">SİL</th>
             </tr>
           </thead>
-          <tbody id="tbody">
-            <tr><td colspan="10" class="status">Veriler yükleniyor...</td></tr>
-          </tbody>
+          <tbody id="tbody"><tr><td colspan="10" class="status">Veriler yükleniyor...</td></tr></tbody>
         </table>
       </div>
     </section>
   </div>
 
-  <!-- KONTROL & BÖLÜNME MUTABAKAT MODALI -->
   <div class="modal-backdrop" id="auditModal">
     <div class="modal modal-lg">
       <div class="modal-head">
@@ -781,45 +260,26 @@
       <div class="modal-body">
         <div class="tab-pane active" id="paneMutabakat">
           <div class="audit-kpis">
-            <div class="kpi">
-              <div class="kpi-label">Tutan (0 Fark)</div>
-              <div class="kpi-val" style="color:var(--buy)" id="aTutan">-</div>
-            </div>
-            <div class="kpi">
-              <div class="kpi-label">Fark / Negatif</div>
-              <div class="kpi-val" style="color:var(--sell)" id="aFark">-</div>
-            </div>
-            <div class="kpi">
-              <div class="kpi-label">Teyit Bekleyen</div>
-              <div class="kpi-val" style="color:var(--fund)" id="aBekleyen">-</div>
-            </div>
-            <div class="kpi">
-              <div class="kpi-label">Matematik Kontrolü</div>
-              <div class="kpi-val" id="aMath">-</div>
-            </div>
+            <div class="kpi"><div class="kpi-label">Tutan (0 Fark)</div><div class="kpi-val" style="color:var(--buy)" id="aTutan">-</div></div>
+            <div class="kpi"><div class="kpi-label">Fark / Negatif</div><div class="kpi-val" style="color:var(--sell)" id="aFark">-</div></div>
+            <div class="kpi"><div class="kpi-label">Teyit Bekleyen</div><div class="kpi-val" style="color:var(--fund)" id="aBekleyen">-</div></div>
+            <div class="kpi"><div class="kpi-label">Bölünme Çelişkisi</div><div class="kpi-val" id="aMath">-</div></div>
           </div>
-
           <div class="hint">
-            Her hisse için aracı kurum ekranındaki <b>gerçek lot bakiyeni</b> sağdaki kutuya yazıp <b>Mutabakatı Kaydet</b> dediğinde sistem farkı anında denetler. Fark çıkarsa ya o kurumun geçmiş yıl ekstresi (2024–2025) eksiktir ya da 2. sekmeden bir bölünme eklenmesi gerekiyordur.
+            Her hisse için aracı kurum ekranındaki <b>gerçek lot bakiyeni</b> sağdaki kutuya yazıp <b>Mutabakatı Kaydet</b> dediğinde sistem farkı anında denetler. Fark çıkarsa ya o kurumun geçmiş ekstresi eksiktir ya da 2. sekmeden bir bölünme eklenmesi gerekiyordur.
           </div>
-
           <div class="audit-box">
             <table>
               <thead>
                 <tr>
-                  <th>ARACI KURUM</th>
-                  <th>HİSSE</th>
-                  <th class="num">HAM NET LOT</th>
-                  <th class="num">BÖLÜNMELİ NET</th>
-                  <th class="num">GERÇEK BAKİYEN</th>
-                  <th class="num">FARK</th>
-                  <th>DURUM</th>
+                  <th>ARACI KURUM</th><th>HİSSE</th>
+                  <th class="num">HAM NET LOT</th><th class="num">BÖLÜNMELİ NET</th>
+                  <th class="num">GERÇEK BAKİYEN</th><th class="num">FARK</th><th>DURUM</th>
                 </tr>
               </thead>
               <tbody id="auditTbody"></tbody>
             </table>
           </div>
-
           <div style="display:flex;justify-content:flex-end;gap:8px;">
             <button class="btn btn-upload" id="btnSaveMutabakat" type="button">💾 Mutabakatı Kaydet & Doğrula</button>
           </div>
@@ -827,40 +287,19 @@
 
         <div class="tab-pane" id="paneBolunme">
           <div class="hint">
-            Yahoo Finance'ten otomatik çekilen bölünmeler aşağıda listelenir. Yahoo'da eksik görünen bir bedelsiz (ör. yeni bir 2026–2027 bölünmesi) varsa buradan ekleyebilirsin. <b>%900 bedelsiz = ×10 çarpan</b> demektir (otomatik hesaplanır).
+            Bölünmeler önce manuel ve resmi ekstre kayıtlarından, sonra İş Yatırım'dan (yedek: Yahoo) alınır. Eksik bir bedelsiz varsa buradan ekleyebilirsin. <b>%900 bedelsiz = ×10 çarpan</b> demektir (otomatik hesaplanır).
           </div>
-
           <div class="split-form">
-            <div class="field">
-              <label>Hisse Kodu</label>
-              <input type="text" id="spHisse" placeholder="Ör. FROTO" style="text-transform:uppercase;" />
-            </div>
-            <div class="field">
-              <label>Bölünme Tarihi</label>
-              <input type="date" id="spTarih" />
-            </div>
-            <div class="field">
-              <label>% Bedelsiz Oranı</label>
-              <input type="number" id="spYuzde" step="any" placeholder="Ör. 900" />
-            </div>
-            <div class="field">
-              <label>Çarpan (Otomatik)</label>
-              <input type="number" id="spOran" step="any" placeholder="Ör. 10" />
-            </div>
+            <div class="field"><label>Hisse Kodu</label><input type="text" id="spHisse" placeholder="Ör. FROTO" style="text-transform:uppercase;" /></div>
+            <div class="field"><label>Bölünme Tarihi</label><input type="date" id="spTarih" /></div>
+            <div class="field"><label>% Bedelsiz Oranı</label><input type="number" id="spYuzde" step="any" placeholder="Ör. 900" /></div>
+            <div class="field"><label>Çarpan (Otomatik)</label><input type="number" id="spOran" step="any" placeholder="Ör. 10" /></div>
             <button class="btn btn-upload" id="btnAddSplit" type="button">+ Ekle</button>
           </div>
-
           <div class="audit-box">
             <table>
               <thead>
-                <tr>
-                  <th>TARİH</th>
-                  <th>HİSSE</th>
-                  <th class="num">ÇARPAN</th>
-                  <th class="num">% BEDELSİZ</th>
-                  <th>KAYNAK</th>
-                  <th style="text-align:center;">İŞLEM</th>
-                </tr>
+                <tr><th>TARİH</th><th>HİSSE</th><th class="num">ÇARPAN</th><th class="num">% BEDELSİZ</th><th>KAYNAK</th><th style="text-align:center;">İŞLEM</th></tr>
               </thead>
               <tbody id="splitsTbody"></tbody>
             </table>
@@ -870,7 +309,6 @@
     </div>
   </div>
 
-  <!-- TEKİL İŞLEM MODALI -->
   <div class="modal-backdrop" id="singleModal">
     <div class="modal">
       <div class="modal-head">
@@ -878,11 +316,9 @@
         <button class="btn btn-sm" id="btnCloseSingle" type="button">✕</button>
       </div>
       <div class="modal-body">
+        <div class="hint">Lot ve fiyatı işlemi yaptığın gün kurum ekranında gördüğün <b>ham</b> haliyle gir. Bölünme düzeltmesini sistem otomatik yapar.</div>
         <div class="form-grid">
-          <div class="field">
-            <label>Tarih</label>
-            <input type="date" id="inTarih" />
-          </div>
+          <div class="field"><label>Tarih</label><input type="date" id="inTarih" /></div>
           <div class="field">
             <label>Aracı Kurum</label>
             <select id="inKurum">
@@ -892,13 +328,9 @@
             </select>
           </div>
           <div class="field" id="wrapCustomKurum" style="display:none;grid-column:1/-1;">
-            <label>Kurum Adı</label>
-            <input type="text" id="inCustomKurum" placeholder="Ör. Garanti Yatırım" />
+            <label>Kurum Adı</label><input type="text" id="inCustomKurum" placeholder="Ör. Garanti Yatırım" />
           </div>
-          <div class="field">
-            <label>Hisse / Fon Kodu</label>
-            <input type="text" id="inHisse" placeholder="Ör. FROTO" style="text-transform:uppercase;" />
-          </div>
+          <div class="field"><label>Hisse / Fon Kodu</label><input type="text" id="inHisse" placeholder="Ör. FROTO" style="text-transform:uppercase;" /></div>
           <div class="field">
             <label>İşlem Tipi</label>
             <select id="inTip">
@@ -909,17 +341,11 @@
               <option value="FON SATIŞ">FON SATIŞ</option>
             </select>
           </div>
-          <div class="field">
-            <label>Lot Sayısı</label>
-            <input type="number" id="inLot" step="any" min="0" placeholder="10" />
-          </div>
-          <div class="field">
-            <label>Birim Fiyat (TL)</label>
-            <input type="number" id="inFiyat" step="any" min="0" placeholder="95.50" />
-          </div>
+          <div class="field"><label>Lot Sayısı</label><input type="number" id="inLot" step="any" min="0" placeholder="10" /></div>
+          <div class="field"><label>Birim Fiyat (TL)</label><input type="number" id="inFiyat" step="any" min="0" placeholder="95.50" /></div>
           <div class="field" style="grid-column:1/-1;">
             <label>Toplam Değer (TL)</label>
-            <input type="number" id="inToplam" step="any" min="0" placeholder="Otomatik hesaplanır" />
+            <input type="number" id="inToplam" step="any" min="0" placeholder="Lot × Fiyat (otomatik)" readonly />
           </div>
         </div>
         <div style="display:flex;justify-content:flex-end;gap:8px;">
@@ -929,7 +355,6 @@
     </div>
   </div>
 
-  <!-- 1 KERELİK TOKEN MODALI -->
   <div class="modal-backdrop" id="tokenModal">
     <div class="modal">
       <div class="modal-head">
@@ -937,9 +362,7 @@
         <button class="btn btn-sm" id="btnCloseToken" type="button">✕</button>
       </div>
       <div class="modal-body">
-        <div class="hint">
-          Otomatik dosya yükleme, bölünme ve mutabakat kaydı için GitHub Token kodunuzu <b>sadece 1 kez</b> buraya yapıştırın. Tarayıcınız bunu hatırlar.
-        </div>
+        <div class="hint">Otomatik dosya yükleme, bölünme ve mutabakat kaydı için GitHub Token kodunuzu <b>sadece 1 kez</b> buraya yapıştırın. Tarayıcınız bunu hatırlar.</div>
         <div class="field">
           <label>GitHub Token (Classic repo veya Fine-grained Contents: Read & Write)</label>
           <input type="password" id="cfgToken" placeholder="ghp_... veya github_pat_..." />
@@ -954,8 +377,7 @@
 
   <script>
     if (window.pdfjsLib) {
-      pdfjsLib.GlobalWorkerOptions.workerSrc =
-        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
 
     const OWNER = "mbsarsiv-web";
@@ -965,6 +387,7 @@
     let allData = [];
     let allSplits = [];
     let allMutabakat = [];
+    let splitUyarilari = [];
     let kontrolOzet = null;
     let guncelFiyatlar = {};
     let guncelDolar = 0;
@@ -978,21 +401,16 @@
     let pSortDir = -1;
     let pendingAction = null;
 
-    const fmtTL = (n, d = 2) =>
-      Number(n).toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
-
+    const fmtTL = (n, d = 2) => Number(n).toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
     const fmtPct = (n) => {
       if (n === null || n === undefined || !isFinite(n)) return "-";
-      const sign = n > 0 ? "+" : "";
-      return `${sign}%${fmtTL(n, 1)}`;
+      return `${n > 0 ? "+" : ""}%${fmtTL(n, 1)}`;
     };
-
     const fmtDate = (iso) => {
       if (!iso || !iso.includes("-")) return iso || "-";
       const [y, m, d] = iso.split("-");
       return `${d}.${m}.${y}`;
     };
-
     const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     const getToken = () => localStorage.getItem("alsat_token") || "";
 
@@ -1017,11 +435,9 @@
       const txt = document.getElementById("progressText");
       clearTimeout(window._progTimer);
       bar.classList.remove("done", "err");
-
       if (state === "hide") { bar.classList.remove("show"); return; }
       bar.classList.add("show");
       txt.textContent = text;
-
       if (state === "loading") spin.style.display = "block";
       else if (state === "done") {
         spin.style.display = "none";
@@ -1039,21 +455,16 @@
       bytes.forEach(b => bin += String.fromCharCode(b));
       return btoa(bin);
     }
-
     function fromBase64Utf8(b64) {
       const bin = atob(b64.replace(/\n/g, ""));
-      const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
-      return new TextDecoder("utf-8").decode(bytes);
+      return new TextDecoder("utf-8").decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
     }
 
     async function ghGetFile(path) {
       const token = getToken();
       const headers = { Accept: "application/vnd.github+json" };
       if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${path}?t=${Date.now()}`, {
-        headers,
-        cache: "no-store",
-      });
+      const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${path}?t=${Date.now()}`, { headers, cache: "no-store" });
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`GitHub okuma hatası (${res.status})`);
       return await res.json();
@@ -1066,11 +477,7 @@
       if (sha) body.sha = sha;
       const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${path}`, {
         method: "PUT",
-        headers: {
-          Accept: "application/vnd.github+json",
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
+        headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
       if (!res.ok) {
@@ -1115,20 +522,12 @@
 
     function rowsToCsv(rows) {
       const lines = [CSV_HEADER];
+      const esc = (v) => {
+        const s = String(v ?? "").trim();
+        return s.includes(",") ? `"${s.replace(/"/g, '""')}"` : s;
+      };
       for (const r of rows) {
-        const esc = (v) => {
-          const s = String(v ?? "").trim();
-          return s.includes(",") ? `"${s.replace(/"/g, '""')}"` : s;
-        };
-        lines.push([
-          esc(r.TARIH),
-          esc(r.ARACI_KURUM),
-          esc(r.HISSE),
-          esc(r.ISLEM_TIPI),
-          r.LOT_SAYISI,
-          r.FIYAT,
-          r.TOPLAM_DEGER,
-        ].join(","));
+        lines.push([esc(r.TARIH), esc(r.ARACI_KURUM), esc(r.HISSE), esc(r.ISLEM_TIPI), r.LOT_SAYISI, r.FIYAT, r.TOPLAM_DEGER].join(","));
       }
       return lines.join("\n") + "\n";
     }
@@ -1139,45 +538,32 @@
       if (tip === "HALKA ARZ") return "b-ipo";
       return "b-fon";
     }
-
     function kurumClass(k) {
       if (k === "İş Bankası") return "kurum-is";
       if (k === "Oyak Yatırım") return "kurum-oyak";
       return "kurum-diger";
     }
-
     function fillSelect(id, values, label) {
       const el = document.getElementById(id);
       const prev = el.value;
-      el.innerHTML = `<option value="">${label}</option>` +
-        values.map(v => `<option value="${v}">${v}</option>`).join("");
+      el.innerHTML = `<option value="">${label}</option>` + values.map(v => `<option value="${v}">${v}</option>`).join("");
       if (values.includes(prev)) el.value = prev;
     }
 
     function updateAuditBadge() {
       const b = document.getElementById("auditBadge");
-      if (!kontrolOzet) {
-        b.textContent = "-";
-        b.className = "pill pill-wait";
-        return;
-      }
+      if (!kontrolOzet) { b.textContent = "-"; b.className = "pill pill-wait"; return; }
       const warnCount = (kontrolOzet.farkli || 0) + (kontrolOzet.negatif || 0) + (kontrolOzet.tutar_hatasi || 0);
-      if (warnCount > 0) {
-        b.textContent = `${warnCount} Uyarı`;
-        b.className = "pill pill-warn";
-      } else if (kontrolOzet.bekleyen > 0) {
-        b.textContent = `${kontrolOzet.tutan}✔ / ${kontrolOzet.bekleyen}?`;
-        b.className = "pill pill-wait";
-      } else {
-        b.textContent = `${kontrolOzet.tutan}✔`;
-        b.className = "pill pill-ok";
-      }
+      if (warnCount > 0) { b.textContent = `${warnCount} Uyarı`; b.className = "pill pill-warn"; }
+      else if (kontrolOzet.bekleyen > 0) { b.textContent = `${kontrolOzet.tutan}✔ / ${kontrolOzet.bekleyen}?`; b.className = "pill pill-wait"; }
+      else { b.textContent = `${kontrolOzet.tutan}✔`; b.className = "pill pill-ok"; }
     }
 
     function applyData(json) {
       allData = json.islemler || [];
       allSplits = json.bolunmeler || [];
       allMutabakat = json.mutabakat || [];
+      splitUyarilari = json.bolunme_uyarilari || [];
       kontrolOzet = json.kontrol_ozet || null;
       guncelFiyatlar = json.guncel_fiyatlar || {};
       guncelDolar = Number(json.guncel_dolar) || (allData[0]?.dolar_tl || 0);
@@ -1200,17 +586,11 @@
       renderAuditModal();
     }
 
-    function getDisplayLot(r) {
-      return useAdjusted ? r.lot : (r.lot_ham !== undefined ? r.lot_ham : r.lot);
-    }
-
-    function getDisplayFiyat(r) {
-      return useAdjusted ? r.fiyat : (r.fiyat_ham !== undefined ? r.fiyat_ham : r.fiyat);
-    }
+    function getDisplayLot(r) { return useAdjusted ? r.lot : (r.lot_ham !== undefined ? r.lot_ham : r.lot); }
+    function getDisplayFiyat(r) { return useAdjusted ? r.fiyat : (r.fiyat_ham !== undefined ? r.fiyat_ham : r.fiyat); }
 
     function setKpis(k1, k2, k3, k4) {
-      const list = [k1, k2, k3, k4];
-      list.forEach((k, idx) => {
+      [k1, k2, k3, k4].forEach((k, idx) => {
         const i = idx + 1;
         document.getElementById(`kpi${i}Label`).textContent = k.label;
         const valEl = document.getElementById(`kpi${i}Val`);
@@ -1226,21 +606,17 @@
     }
 
     // ==========================================
-    // SEKME 1: PORTFÖY ÖZETİ HESAPLAMA & ÇİZİM
+    // PORTFÖY ÖZETİ
     // ==========================================
     function computePortfolioRows(kurumFilter) {
       const tickerSet = new Set(allData.map(r => r.hisse));
       const filtered = allData.filter(r => !kurumFilter || r.araci_kurum === kurumFilter);
 
-      // Kronolojik sıra: eski -> yeni, aynı günde alışlar satışlardan önce
       const chrono = [...filtered].sort((a, b) => {
         if (a.tarih !== b.tarih) return a.tarih.localeCompare(b.tarih);
-        const sa = a.islem_tipi.includes("SATIŞ") ? 1 : 0;
-        const sb = b.islem_tipi.includes("SATIŞ") ? 1 : 0;
-        return sa - sb;
+        return (a.islem_tipi.includes("SATIŞ") ? 1 : 0) - (b.islem_tipi.includes("SATIŞ") ? 1 : 0);
       });
 
-      // 1) Kurum + Hisse bazlı Hareketli Ağırlıklı Ortalama Maliyet
       const byKH = new Map();
       for (const r of chrono) {
         const key = `${r.araci_kurum}||${r.hisse}`;
@@ -1248,17 +624,9 @@
         const ruchan = !isFon && isRuchan(r.hisse, tickerSet);
         if (!byKH.has(key)) {
           byKH.set(key, {
-            kurum: r.araci_kurum,
-            hisse: r.hisse,
-            tur: isFon ? "FON" : (ruchan ? "RÜÇHAN" : "HİSSE"),
-            lot: 0,
-            maliyet_tl: 0,
-            maliyet_usd: 0,
-            maliyet_gr: 0,
-            realiz_tl: 0,
-            islem_sayisi: 0,
-            son_fiyat: 0,
-            son_tarih: r.tarih,
+            kurum: r.araci_kurum, hisse: r.hisse, tur: isFon ? "FON" : (ruchan ? "RÜÇHAN" : "HİSSE"),
+            lot: 0, maliyet_tl: 0, maliyet_usd: 0, maliyet_gr: 0, realiz_tl: 0,
+            islem_sayisi: 0, son_fiyat: 0, son_tarih: r.tarih,
           });
         }
         const p = byKH.get(key);
@@ -1275,20 +643,13 @@
             const dusLot = Math.min(lot, p.lot);
             const oran = dusLot / p.lot;
             const dusTL = p.maliyet_tl * oran;
-            const dusUsd = p.maliyet_usd * oran;
-            const dusGr = p.maliyet_gr * oran;
-            p.realiz_tl += (tl - dusTL);
+            p.realiz_tl += (tl * (dusLot / (lot || 1)) - dusTL);
             p.maliyet_tl -= dusTL;
-            p.maliyet_usd -= dusUsd;
-            p.maliyet_gr -= dusGr;
+            p.maliyet_usd -= p.maliyet_usd * oran;
+            p.maliyet_gr -= p.maliyet_gr * oran;
           }
           p.lot -= lot;
-          if (Math.abs(p.lot) < 0.005) {
-            p.lot = 0;
-            p.maliyet_tl = 0;
-            p.maliyet_usd = 0;
-            p.maliyet_gr = 0;
-          }
+          if (Math.abs(p.lot) < 0.005) { p.lot = 0; p.maliyet_tl = 0; p.maliyet_usd = 0; p.maliyet_gr = 0; }
         } else {
           p.lot += lot;
           p.maliyet_tl += tl;
@@ -1297,22 +658,12 @@
         }
       }
 
-      // 2) Hisse bazında kurumları birleştir
       const byHisse = new Map();
       for (const p of byKH.values()) {
         if (!byHisse.has(p.hisse)) {
           byHisse.set(p.hisse, {
-            hisse: p.hisse,
-            tur: p.tur,
-            lot: 0,
-            maliyet_tl: 0,
-            maliyet_usd: 0,
-            maliyet_gr: 0,
-            realiz_tl: 0,
-            islem_sayisi: 0,
-            kurum_dagilim: {},
-            son_fiyat: p.son_fiyat,
-            son_tarih: p.son_tarih,
+            hisse: p.hisse, tur: p.tur, lot: 0, maliyet_tl: 0, maliyet_usd: 0, maliyet_gr: 0,
+            realiz_tl: 0, islem_sayisi: 0, kurum_dagilim: {}, son_fiyat: p.son_fiyat, son_tarih: p.son_tarih,
           });
         }
         const agg = byHisse.get(p.hisse);
@@ -1322,13 +673,8 @@
         agg.maliyet_gr += p.maliyet_gr;
         agg.realiz_tl += p.realiz_tl;
         agg.islem_sayisi += p.islem_sayisi;
-        if (Math.abs(p.lot) >= 0.005) {
-          agg.kurum_dagilim[p.kurum] = (agg.kurum_dagilim[p.kurum] || 0) + p.lot;
-        }
-        if (p.son_tarih >= agg.son_tarih) {
-          agg.son_tarih = p.son_tarih;
-          agg.son_fiyat = p.son_fiyat;
-        }
+        if (Math.abs(p.lot) >= 0.005) agg.kurum_dagilim[p.kurum] = (agg.kurum_dagilim[p.kurum] || 0) + p.lot;
+        if (p.son_tarih >= agg.son_tarih) { agg.son_tarih = p.son_tarih; agg.son_fiyat = p.son_fiyat; }
       }
 
       const list = [];
@@ -1338,45 +684,28 @@
         const ortUsd = lotClean > 0 ? a.maliyet_usd / lotClean : 0;
         const ortGr = lotClean > 0 ? a.maliyet_gr / lotClean : 0;
 
-        // Güncel fiyat (Hisse için Yahoo kapanışı; yoksa null)
-        const gf = (a.tur === "HİSSE" && guncelFiyatlar[a.hisse] !== undefined)
-          ? Number(guncelFiyatlar[a.hisse])
-          : null;
+        const gf = (a.tur === "HİSSE" && guncelFiyatlar[a.hisse] !== undefined) ? Number(guncelFiyatlar[a.hisse]) : null;
+        const gdTL = (gf !== null && lotClean > 0) ? lotClean * gf : null;
+        const gdUsd = (gdTL !== null && guncelDolar > 0) ? gdTL / guncelDolar : null;
+        const gdGr = (gdTL !== null && guncelGrAltin > 0) ? gdTL / guncelGrAltin : null;
 
-        const guncelDegerTL = (gf !== null && lotClean > 0) ? lotClean * gf : null;
-        const guncelDegerUsd = (guncelDegerTL !== null && guncelDolar > 0) ? guncelDegerTL / guncelDolar : null;
-        const guncelDegerGr = (guncelDegerTL !== null && guncelGrAltin > 0) ? guncelDegerTL / guncelGrAltin : null;
-
-        const kzTL = guncelDegerTL !== null ? (guncelDegerTL - a.maliyet_tl) : null;
+        const kzTL = gdTL !== null ? (gdTL - a.maliyet_tl) : null;
         const kzPct = (kzTL !== null && a.maliyet_tl > 0) ? (kzTL / a.maliyet_tl) * 100 : null;
-        const kzUsdPct = (guncelDegerUsd !== null && a.maliyet_usd > 0) ? ((guncelDegerUsd - a.maliyet_usd) / a.maliyet_usd) * 100 : null;
-        const kzGrPct = (guncelDegerGr !== null && a.maliyet_gr > 0) ? ((guncelDegerGr - a.maliyet_gr) / a.maliyet_gr) * 100 : null;
+        const kzUsdPct = (gdUsd !== null && a.maliyet_usd > 0) ? ((gdUsd - a.maliyet_usd) / a.maliyet_usd) * 100 : null;
+        const kzGrPct = (gdGr !== null && a.maliyet_gr > 0) ? ((gdGr - a.maliyet_gr) / a.maliyet_gr) * 100 : null;
 
         list.push({
-          hisse: a.hisse,
-          tur: a.tur,
-          lot: lotClean,
-          ort_maliyet_tl: ortTL,
-          ort_maliyet_usd: ortUsd,
-          ort_maliyet_gr: ortGr,
+          hisse: a.hisse, tur: a.tur, lot: lotClean,
+          ort_maliyet_tl: ortTL, ort_maliyet_usd: ortUsd, ort_maliyet_gr: ortGr,
           maliyet_tl: lotClean > 0 ? a.maliyet_tl : 0,
           maliyet_usd: lotClean > 0 ? a.maliyet_usd : 0,
           maliyet_gr: lotClean > 0 ? a.maliyet_gr : 0,
-          realiz_tl: a.realiz_tl,
-          guncel_fiyat: gf,
-          guncel_deger_tl: guncelDegerTL,
-          guncel_deger_usd: guncelDegerUsd,
-          guncel_deger_gr: guncelDegerGr,
-          kz_tl: kzTL,
-          kz_pct: kzPct,
-          kz_usd_pct: kzUsdPct,
-          kz_gr_pct: kzGrPct,
-          kurum_dagilim: a.kurum_dagilim,
-          islem_sayisi: a.islem_sayisi,
-          agirlik: 0,
+          realiz_tl: a.realiz_tl, guncel_fiyat: gf,
+          guncel_deger_tl: gdTL, guncel_deger_usd: gdUsd, guncel_deger_gr: gdGr,
+          kz_tl: kzTL, kz_pct: kzPct, kz_usd_pct: kzUsdPct, kz_gr_pct: kzGrPct,
+          kurum_dagilim: a.kurum_dagilim, islem_sayisi: a.islem_sayisi, agirlik: 0,
         });
       }
-
       return list;
     }
 
@@ -1386,7 +715,9 @@
       const tur = document.getElementById("pTur").value;
       const durum = document.getElementById("pDurum").value;
 
-      let rows = computePortfolioRows(kurum).filter(r => {
+      const allRows = computePortfolioRows(kurum);
+      const realizeTL = allRows.filter(r => r.tur === "HİSSE").reduce((s, r) => s + (r.realiz_tl || 0), 0);
+      let rows = allRows.filter(r => {
         if (tur === "HİSSE" && r.tur !== "HİSSE") return false;
         if (tur === "FON" && r.tur !== "FON") return false;
         if (durum === "ACIK" && r.lot <= 0.005) return false;
@@ -1394,33 +725,22 @@
         return true;
       });
 
-      // Ağırlık hesabı (güncel değer varsa güncel değerden, yoksa maliyetten)
       let topMaliyetTL = 0, topMaliyetUsd = 0, topMaliyetGr = 0;
       let topDegerTL = 0, topDegerUsd = 0, topDegerGr = 0;
-      let fiyatliMaliyetTL = 0, fiyatliMaliyetUsd = 0, fiyatliMaliyetGr = 0;
-      let fiyatliSayisi = 0;
+      let fiyatliMaliyetTL = 0, fiyatliMaliyetUsd = 0, fiyatliMaliyetGr = 0, fiyatliSayisi = 0;
 
       for (const r of rows) {
         if (r.lot > 0) {
-          topMaliyetTL += r.maliyet_tl;
-          topMaliyetUsd += r.maliyet_usd;
-          topMaliyetGr += r.maliyet_gr;
+          topMaliyetTL += r.maliyet_tl; topMaliyetUsd += r.maliyet_usd; topMaliyetGr += r.maliyet_gr;
           if (r.guncel_deger_tl !== null) {
-            topDegerTL += r.guncel_deger_tl;
-            topDegerUsd += r.guncel_deger_usd;
-            topDegerGr += r.guncel_deger_gr;
-            fiyatliMaliyetTL += r.maliyet_tl;
-            fiyatliMaliyetUsd += r.maliyet_usd;
-            fiyatliMaliyetGr += r.maliyet_gr;
+            topDegerTL += r.guncel_deger_tl; topDegerUsd += r.guncel_deger_usd; topDegerGr += r.guncel_deger_gr;
+            fiyatliMaliyetTL += r.maliyet_tl; fiyatliMaliyetUsd += r.maliyet_usd; fiyatliMaliyetGr += r.maliyet_gr;
             fiyatliSayisi++;
           }
         }
       }
 
-      const weightBase = (fiyatliSayisi > 0 && fiyatliSayisi === rows.filter(r => r.lot > 0).length)
-        ? topDegerTL
-        : topMaliyetTL;
-
+      const weightBase = (fiyatliSayisi > 0 && fiyatliSayisi === rows.filter(r => r.lot > 0).length) ? topDegerTL : topMaliyetTL;
       for (const r of rows) {
         if (r.lot > 0 && weightBase > 0) {
           const val = (weightBase === topDegerTL && r.guncel_deger_tl !== null) ? r.guncel_deger_tl : r.maliyet_tl;
@@ -1436,23 +756,14 @@
         return (va - vb) * pSortDir;
       });
 
-      // Üst KPI Kartlarını Portföy Özeti için doldur
       const kzGenelTL = fiyatliSayisi > 0 ? (topDegerTL - fiyatliMaliyetTL) : null;
       const kzGenelPct = (kzGenelTL !== null && fiyatliMaliyetTL > 0) ? (kzGenelTL / fiyatliMaliyetTL) * 100 : null;
       const kzGenelUsdPct = (fiyatliSayisi > 0 && fiyatliMaliyetUsd > 0) ? ((topDegerUsd - fiyatliMaliyetUsd) / fiyatliMaliyetUsd) * 100 : null;
       const kzGenelGrPct = (fiyatliSayisi > 0 && fiyatliMaliyetGr > 0) ? ((topDegerGr - fiyatliMaliyetGr) / fiyatliMaliyetGr) * 100 : null;
 
       setKpis(
-        {
-          label: "Görünen Pozisyon",
-          val: `${rows.length} ${tur === "FON" ? "Fon" : "Hisse"}`,
-          sub: kurum || "İş Bankası + Oyak Birleşik",
-        },
-        {
-          label: "Toplam Maliyet (TL)",
-          val: `${fmtTL(topMaliyetTL)} ₺`,
-          sub: `$${fmtTL(topMaliyetUsd)} • ${fmtTL(topMaliyetGr, 2)} gr`,
-        },
+        { label: "Görünen Pozisyon", val: `${rows.length} ${tur === "FON" ? "Fon" : "Hisse"}`, sub: kurum || "İş Bankası + Oyak Birleşik" },
+        { label: "Toplam Maliyet (TL)", val: `${fmtTL(topMaliyetTL)} ₺`, sub: `$${fmtTL(topMaliyetUsd)} • ${fmtTL(topMaliyetGr, 2)} gr` },
         {
           label: "Güncel Portföy Değeri",
           val: fiyatliSayisi > 0 ? `${fmtTL(topDegerTL)} ₺` : "Fiyat bekleniyor",
@@ -1462,14 +773,13 @@
         {
           label: "Toplam Kâr / Zarar",
           val: kzGenelTL !== null ? `${kzGenelTL >= 0 ? "+" : ""}${fmtTL(kzGenelTL)} ₺ (${fmtPct(kzGenelPct)})` : "-",
-          sub: kzGenelTL !== null ? `Dolar: ${fmtPct(kzGenelUsdPct)} • Altın: ${fmtPct(kzGenelGrPct)}` : "-",
+          sub: kzGenelTL !== null ? `Dolar: ${fmtPct(kzGenelUsdPct)} • Altın: ${fmtPct(kzGenelGrPct)} • Realize: ${realizeTL >= 0 ? "+" : ""}${fmtTL(realizeTL, 0)} ₺` : "-",
           color: kzGenelTL === null ? "var(--muted)" : (kzGenelTL >= 0 ? "var(--buy)" : "var(--sell)"),
         }
       );
 
       const tbody = document.getElementById("portTbody");
       const tfoot = document.getElementById("portTfoot");
-
       if (!rows.length) {
         tbody.innerHTML = `<tr><td colspan="9" class="status">Filtreye uyan pozisyon bulunamadı.</td></tr>`;
         tfoot.innerHTML = "";
@@ -1480,88 +790,56 @@
         const kurumOzet = Object.entries(r.kurum_dagilim)
           .map(([k, v]) => `${k === "İş Bankası" ? "İş" : (k === "Oyak Yatırım" ? "Oyak" : k)}: ${fmtTL(v, Number.isInteger(v) ? 0 : 2)}`)
           .join(" • ");
-
         const negWarn = r.lot < -0.01 ? `<span class="badge b-satis" style="margin-left:5px;">⚠ Bölünme?</span>` : "";
         const turTag = r.tur !== "HİSSE" ? `<span class="badge b-fon" style="margin-left:5px;">${r.tur}</span>` : "";
-
         const kzCls = r.kz_tl === null ? "neu" : (r.kz_tl >= 0 ? "pos" : "neg");
         const usdCls = r.kz_usd_pct === null ? "neu" : (r.kz_usd_pct >= 0 ? "pos" : "neg");
         const grCls = r.kz_gr_pct === null ? "neu" : (r.kz_gr_pct >= 0 ? "pos" : "neg");
 
         return `
         <tr>
-          <td>
-            <span class="hisse-link" title="İşlemlerini görmek için tıklayın" onclick="jumpToTicker('${r.hisse}')">${r.hisse}</span>${turTag}${negWarn}
-            <span class="sub-eq">${kurumOzet || `${r.islem_sayisi} işlem (Kapalı)`}</span>
-          </td>
+          <td><span class="hisse-link" title="İşlemlerini görmek için tıklayın" onclick="jumpToTicker('${r.hisse}')">${r.hisse}</span>${turTag}${negWarn}
+            <span class="sub-eq">${kurumOzet || `${r.islem_sayisi} işlem (Kapalı)`}</span></td>
           <td class="num"><b>${fmtTL(r.lot, Number.isInteger(r.lot) ? 0 : 2)}</b></td>
-          <td class="num">
-            ${r.lot > 0 ? `${fmtTL(r.ort_maliyet_tl, r.ort_maliyet_tl < 1 ? 4 : 2)} ₺` : "-"}
-            <span class="sub-eq">${r.lot > 0 ? `$${fmtTL(r.ort_maliyet_usd, 2)} • ${fmtTL(r.ort_maliyet_gr, 3)} gr` : ""}</span>
-          </td>
-          <td class="num">
-            ${r.lot > 0 ? `${fmtTL(r.maliyet_tl)} ₺` : "-"}
-            <span class="sub-eq">${r.lot > 0 ? `$${fmtTL(r.maliyet_usd)} • ${fmtTL(r.maliyet_gr, 2)} gr` : ""}</span>
-          </td>
-          <td class="num">
-            ${r.guncel_fiyat !== null ? `${fmtTL(r.guncel_fiyat, 2)} ₺` : `<span class="neu">-</span>`}
-          </td>
-          <td class="num">
-            ${r.guncel_deger_tl !== null ? `<b>${fmtTL(r.guncel_deger_tl)} ₺</b>` : `<span class="neu">-</span>`}
-            <span class="sub-eq">${r.guncel_deger_tl !== null ? `$${fmtTL(r.guncel_deger_usd)} • ${fmtTL(r.guncel_deger_gr, 2)} gr` : ""}</span>
-          </td>
-          <td class="num ${kzCls}">
-            ${r.kz_tl !== null ? `${r.kz_tl >= 0 ? "+" : ""}${fmtTL(r.kz_tl)} ₺` : (r.lot === 0 && r.realiz_tl !== 0 ? `<span class="sub-eq">Realize: ${fmtTL(r.realiz_tl)} ₺</span>` : "-")}
-            <span class="sub-eq ${kzCls}">${r.kz_pct !== null ? fmtPct(r.kz_pct) : ""}</span>
-          </td>
-          <td class="num">
-            <span class="${usdCls}">${r.kz_usd_pct !== null ? `$ ${fmtPct(r.kz_usd_pct)}` : "-"}</span>
-            <span class="sub-eq ${grCls}">${r.kz_gr_pct !== null ? `gr ${fmtPct(r.kz_gr_pct)}` : ""}</span>
-          </td>
-          <td class="num">
-            <div class="weight-wrap">
-              <span>%${fmtTL(r.agirlik, 1)}</span>
-              <div class="weight-bar"><div class="weight-fill" style="width:${Math.min(100, Math.max(0, r.agirlik))}%"></div></div>
-            </div>
-          </td>
+          <td class="num">${r.lot > 0 ? `${fmtTL(r.ort_maliyet_tl, r.ort_maliyet_tl < 1 ? 4 : 2)} ₺` : "-"}
+            <span class="sub-eq">${r.lot > 0 ? `$${fmtTL(r.ort_maliyet_usd, 2)} • ${fmtTL(r.ort_maliyet_gr, 3)} gr` : ""}</span></td>
+          <td class="num">${r.lot > 0 ? `${fmtTL(r.maliyet_tl)} ₺` : "-"}
+            <span class="sub-eq">${r.lot > 0 ? `$${fmtTL(r.maliyet_usd)} • ${fmtTL(r.maliyet_gr, 2)} gr` : ""}</span></td>
+          <td class="num">${r.guncel_fiyat !== null ? `${fmtTL(r.guncel_fiyat, 2)} ₺` : `<span class="neu">-</span>`}</td>
+          <td class="num">${r.guncel_deger_tl !== null ? `<b>${fmtTL(r.guncel_deger_tl)} ₺</b>` : `<span class="neu">-</span>`}
+            <span class="sub-eq">${r.guncel_deger_tl !== null ? `$${fmtTL(r.guncel_deger_usd)} • ${fmtTL(r.guncel_deger_gr, 2)} gr` : ""}</span></td>
+          <td class="num ${kzCls}">${r.kz_tl !== null ? `${r.kz_tl >= 0 ? "+" : ""}${fmtTL(r.kz_tl)} ₺` : (r.lot === 0 && r.realiz_tl !== 0 ? `<span class="sub-eq">Realize: ${fmtTL(r.realiz_tl)} ₺</span>` : "-")}
+            <span class="sub-eq ${kzCls}">${r.kz_pct !== null ? fmtPct(r.kz_pct) : ""}</span></td>
+          <td class="num"><span class="${usdCls}">${r.kz_usd_pct !== null ? `$ ${fmtPct(r.kz_usd_pct)}` : "-"}</span>
+            <span class="sub-eq ${grCls}">${r.kz_gr_pct !== null ? `gr ${fmtPct(r.kz_gr_pct)}` : ""}</span></td>
+          <td class="num"><div class="weight-wrap"><span>%${fmtTL(r.agirlik, 1)}</span>
+            <div class="weight-bar"><div class="weight-fill" style="width:${Math.min(100, Math.max(0, r.agirlik))}%"></div></div></div></td>
         </tr>`;
       }).join("");
 
+      const cls = (v) => v === null ? "neu" : (v >= 0 ? "pos" : "neg");
       tfoot.innerHTML = `
         <tr>
-          <td>TOPLAM (${rows.length})</td>
+          <td>TOPLAM (${rows.length})</td><td class="num">-</td><td class="num">-</td>
+          <td class="num">${fmtTL(topMaliyetTL)} ₺<span class="sub-eq">$${fmtTL(topMaliyetUsd)} • ${fmtTL(topMaliyetGr, 2)} gr</span></td>
           <td class="num">-</td>
-          <td class="num">-</td>
-          <td class="num">
-            ${fmtTL(topMaliyetTL)} ₺
-            <span class="sub-eq">$${fmtTL(topMaliyetUsd)} • ${fmtTL(topMaliyetGr, 2)} gr</span>
-          </td>
-          <td class="num">-</td>
-          <td class="num">
-            ${fiyatliSayisi > 0 ? `${fmtTL(topDegerTL)} ₺` : "-"}
-            <span class="sub-eq">${fiyatliSayisi > 0 ? `$${fmtTL(topDegerUsd)} • ${fmtTL(topDegerGr, 2)} gr` : ""}</span>
-          </td>
-          <td class="num ${kzGenelTL === null ? 'neu' : (kzGenelTL >= 0 ? 'pos' : 'neg')}">
-            ${kzGenelTL !== null ? `${kzGenelTL >= 0 ? "+" : ""}${fmtTL(kzGenelTL)} ₺` : "-"}
-            <span class="sub-eq">${kzGenelPct !== null ? fmtPct(kzGenelPct) : ""}</span>
-          </td>
-          <td class="num">
-            <span class="${kzGenelUsdPct === null ? 'neu' : (kzGenelUsdPct >= 0 ? 'pos' : 'neg')}">${kzGenelUsdPct !== null ? `$ ${fmtPct(kzGenelUsdPct)}` : "-"}</span>
-            <span class="sub-eq ${kzGenelGrPct === null ? 'neu' : (kzGenelGrPct >= 0 ? 'pos' : 'neg')}">${kzGenelGrPct !== null ? `gr ${fmtPct(kzGenelGrPct)}` : ""}</span>
-          </td>
+          <td class="num">${fiyatliSayisi > 0 ? `${fmtTL(topDegerTL)} ₺` : "-"}<span class="sub-eq">${fiyatliSayisi > 0 ? `$${fmtTL(topDegerUsd)} • ${fmtTL(topDegerGr, 2)} gr` : ""}</span></td>
+          <td class="num ${cls(kzGenelTL)}">${kzGenelTL !== null ? `${kzGenelTL >= 0 ? "+" : ""}${fmtTL(kzGenelTL)} ₺` : "-"}<span class="sub-eq">${kzGenelPct !== null ? fmtPct(kzGenelPct) : ""}</span></td>
+          <td class="num"><span class="${cls(kzGenelUsdPct)}">${kzGenelUsdPct !== null ? `$ ${fmtPct(kzGenelUsdPct)}` : "-"}</span>
+            <span class="sub-eq ${cls(kzGenelGrPct)}">${kzGenelGrPct !== null ? `gr ${fmtPct(kzGenelGrPct)}` : ""}</span></td>
           <td class="num">%100,0</td>
         </tr>`;
     }
 
     window.jumpToTicker = function (hisse) {
       document.getElementById("fHisse").value = hisse;
-      const pKurumVal = document.getElementById("pKurum").value;
-      document.getElementById("fKurum").value = pKurumVal;
+      document.getElementById("fKurum").value = document.getElementById("pKurum").value;
       switchMainView("viewLedger");
     };
 
+
     // ==========================================
-    // SEKME 2: İŞLEM GEÇMİŞİ ÇİZİM
+    // İŞLEM GEÇMİŞİ
     // ==========================================
     function renderLedger() {
       const q = document.getElementById("fSearch").value.trim().toUpperCase();
@@ -1580,13 +858,7 @@
         if (hisse && r.hisse !== hisse) return false;
         if (tip && r.islem_tipi !== tip) return false;
         if (yil && !r.tarih.startsWith(yil)) return false;
-        if (
-          q &&
-          !r.hisse.includes(q) &&
-          !fmtDate(r.tarih).includes(q) &&
-          !r.tarih.includes(q) &&
-          !r.araci_kurum.toUpperCase().includes(q)
-        ) return false;
+        if (q && !r.hisse.includes(q) && !fmtDate(r.tarih).includes(q) && !r.tarih.includes(q) && !r.araci_kurum.toUpperCase().includes(q)) return false;
         return true;
       });
 
@@ -1602,40 +874,18 @@
       let buyTL = 0, sellTL = 0, buyUsd = 0, sellUsd = 0, buyGr = 0, sellGr = 0;
       for (const r of rows) {
         if (r.islem_tipi === "SATIŞ" || r.islem_tipi === "FON SATIŞ") {
-          sellTL += r.toplam_deger;
-          sellUsd += r.dolar_karsiligi;
-          sellGr += r.gr_altin_karsiligi;
+          sellTL += r.toplam_deger; sellUsd += r.dolar_karsiligi; sellGr += r.gr_altin_karsiligi;
         } else {
-          buyTL += r.toplam_deger;
-          buyUsd += r.dolar_karsiligi;
-          buyGr += r.gr_altin_karsiligi;
+          buyTL += r.toplam_deger; buyUsd += r.dolar_karsiligi; buyGr += r.gr_altin_karsiligi;
         }
       }
 
       const dates = rows.map(r => r.tarih).sort();
       setKpis(
-        {
-          label: "Görünen İşlem",
-          val: rows.length.toLocaleString("tr-TR"),
-          sub: rows.length > 0 ? `${fmtDate(dates[0])} – ${fmtDate(dates[dates.length - 1])}` : "-",
-        },
-        {
-          label: "Toplam Alış (TL)",
-          val: `${fmtTL(buyTL)} ₺`,
-          sub: `$${fmtTL(buyUsd)} • ${fmtTL(buyGr, 2)} gr`,
-          color: "var(--buy)",
-        },
-        {
-          label: "Toplam Satış (TL)",
-          val: `${fmtTL(sellTL)} ₺`,
-          sub: `$${fmtTL(sellUsd)} • ${fmtTL(sellGr, 2)} gr`,
-          color: "var(--sell)",
-        },
-        {
-          label: "Net Yatırım (Alış-Satış)",
-          val: `${fmtTL(buyTL - sellTL)} ₺`,
-          sub: `$${fmtTL(buyUsd - sellUsd)} • ${fmtTL(buyGr - sellGr, 2)} gr`,
-        }
+        { label: "Görünen İşlem", val: rows.length.toLocaleString("tr-TR"), sub: rows.length > 0 ? `${fmtDate(dates[0])} – ${fmtDate(dates[dates.length - 1])}` : "-" },
+        { label: "Toplam Alış (TL)", val: `${fmtTL(buyTL)} ₺`, sub: `$${fmtTL(buyUsd)} • ${fmtTL(buyGr, 2)} gr`, color: "var(--buy)" },
+        { label: "Toplam Satış (TL)", val: `${fmtTL(sellTL)} ₺`, sub: `$${fmtTL(sellUsd)} • ${fmtTL(sellGr, 2)} gr`, color: "var(--sell)" },
+        { label: "Net Yatırım (Alış-Satış)", val: `${fmtTL(buyTL - sellTL)} ₺`, sub: `$${fmtTL(buyUsd - sellUsd)} • ${fmtTL(buyGr - sellGr, 2)} gr` }
       );
 
       const tbody = document.getElementById("tbody");
@@ -1649,9 +899,7 @@
         const fiyatVal = getDisplayFiyat(r);
         const mult = r.bolunme_carpani || 1;
         const splitBadge = (useAdjusted && mult > 1.0001)
-          ? `<span class="split-tag" title="Ham: ${r.lot_ham} lot @ ${fmtTL(r.fiyat_ham, 2)} ₺">×${Number.isInteger(mult) ? mult : mult.toFixed(2)}</span>`
-          : "";
-
+          ? `<span class="split-tag" title="Ham: ${r.lot_ham} lot @ ${fmtTL(r.fiyat_ham, 2)} ₺">×${Number.isInteger(mult) ? mult : mult.toFixed(2)}</span>` : "";
         return `
         <tr>
           <td>${fmtDate(r.tarih)}</td>
@@ -1661,35 +909,27 @@
           <td class="num">${fmtTL(lotVal, Number.isInteger(lotVal) ? 0 : 2)}</td>
           <td class="num">${fmtTL(fiyatVal, fiyatVal < 1 ? 4 : 2)} ₺</td>
           <td class="num">${fmtTL(r.toplam_deger)} ₺</td>
-          <td class="num usd-col">
-            ${fmtTL(r.dolar_tl, 2)} ₺
-            <span class="sub-eq">${fmtTL(r.dolar_karsiligi, 2)} $</span>
-          </td>
-          <td class="num gold-col">
-            ${fmtTL(r.gr_altin_tl, 2)} ₺
-            <span class="sub-eq">${fmtTL(r.gr_altin_karsiligi, 2)} gr</span>
-          </td>
+          <td class="num usd-col">${fmtTL(r.dolar_tl, 2)} ₺<span class="sub-eq">${fmtTL(r.dolar_karsiligi, 2)} $</span></td>
+          <td class="num gold-col">${fmtTL(r.gr_altin_tl, 2)} ₺<span class="sub-eq">${fmtTL(r.gr_altin_karsiligi, 2)} gr</span></td>
           <td style="text-align:center;">
             <button class="btn btn-danger btn-sm" type="button"
-              onclick="deleteSingleRow('${r.kaynak || ''}', ${r.satir_no ?? -1}, '${fmtDate(r.tarih)} ${r.hisse} ${r.lot_ham ?? r.lot} lot')">Sil</button>
+              onclick="deleteSingleRow('${r.kaynak || ''}', ${r.satir_no ?? -1}, '${fmtDate(r.tarih)} ${r.hisse} ${r.lot_ham ?? r.lot} lot', '${r.tarih}', '${r.hisse}', ${r.lot_ham ?? r.lot})">Sil</button>
           </td>
         </tr>`;
       }).join("");
     }
 
+    // ==========================================
+    // KONTROL PANELİ
+    // ==========================================
     function renderAuditModal() {
       if (kontrolOzet) {
         document.getElementById("aTutan").textContent = kontrolOzet.tutan;
         document.getElementById("aFark").textContent = (kontrolOzet.farkli || 0) + (kontrolOzet.negatif || 0);
         document.getElementById("aBekleyen").textContent = kontrolOzet.bekleyen;
         const mEl = document.getElementById("aMath");
-        if (kontrolOzet.tutar_hatasi === 0) {
-          mEl.textContent = "✔ 0 Hata";
-          mEl.style.color = "var(--buy)";
-        } else {
-          mEl.textContent = `⚠ ${kontrolOzet.tutar_hatasi} Sapma`;
-          mEl.style.color = "var(--sell)";
-        }
+        if (!kontrolOzet.tutar_hatasi) { mEl.textContent = "✔ Yok"; mEl.style.color = "var(--buy)"; }
+        else { mEl.textContent = `⚠ ${kontrolOzet.tutar_hatasi}`; mEl.style.color = "var(--sell)"; }
       }
 
       const tbody = document.getElementById("auditTbody");
@@ -1701,24 +941,16 @@
           if (m.durum === "TUTUYOR") durumHtml = `<span class="badge b-alis">✔ TUTUYOR</span>`;
           else if (m.durum === "FARK_VAR") durumHtml = `<span class="badge b-satis">⚠ FARK VAR</span>`;
           else if (m.durum === "NEGATIF") durumHtml = `<span class="badge b-satis">⚠ NEGATİF LOT</span>`;
-
-          const farkStr = m.fark === null || m.fark === undefined
-            ? "-"
-            : (m.fark > 0 ? `+${fmtTL(m.fark, 2)}` : fmtTL(m.fark, 2));
+          const farkStr = m.fark === null || m.fark === undefined ? "-" : (m.fark > 0 ? `+${fmtTL(m.fark, 2)}` : fmtTL(m.fark, 2));
           const farkColor = (m.fark !== null && Math.abs(m.fark) > 0.02) ? "color:var(--sell)" : "color:var(--buy)";
-
           return `
           <tr>
             <td class="${kurumClass(m.araci_kurum)}">${m.araci_kurum}</td>
             <td class="hisse-kod">${m.hisse}${m.bolunme_sayisi > 0 ? `<span class="split-tag">${m.bolunme_sayisi} böl.</span>` : ""}</td>
             <td class="num">${fmtTL(m.ham_net_lot, Number.isInteger(m.ham_net_lot) ? 0 : 2)}</td>
             <td class="num"><b>${fmtTL(m.duzeltilmis_net_lot, Number.isInteger(m.duzeltilmis_net_lot) ? 0 : 2)}</b></td>
-            <td class="num">
-              <input type="number" step="any" class="inp-real"
-                data-kurum="${m.araci_kurum}" data-hisse="${m.hisse}"
-                value="${m.resmi_bakiye !== null && m.resmi_bakiye !== undefined ? m.resmi_bakiye : ''}"
-                placeholder="Lot gir" />
-            </td>
+            <td class="num"><input type="number" step="any" class="inp-real" data-kurum="${m.araci_kurum}" data-hisse="${m.hisse}"
+              value="${m.resmi_bakiye !== null && m.resmi_bakiye !== undefined ? m.resmi_bakiye : ''}" placeholder="Lot gir" /></td>
             <td class="num" style="${farkColor};font-weight:800;">${farkStr}</td>
             <td>${durumHtml}</td>
           </tr>`;
@@ -1726,23 +958,22 @@
       }
 
       const stbody = document.getElementById("splitsTbody");
+      const uyariHtml = splitUyarilari.length
+        ? `<tr><td colspan="6" style="color:var(--fund);font-size:11px;">⚠ Kaynak çelişkileri: ${splitUyarilari.join(" | ")}</td></tr>` : "";
       if (!allSplits.length) {
-        stbody.innerHTML = `<tr><td colspan="6" class="status">Henüz algılanan bölünme yok.</td></tr>`;
+        stbody.innerHTML = uyariHtml + `<tr><td colspan="6" class="status">Henüz algılanan bölünme yok.</td></tr>`;
       } else {
-        stbody.innerHTML = allSplits.map(sp => `
+        stbody.innerHTML = uyariHtml + allSplits.map(sp => `
           <tr>
             <td>${fmtDate(sp.tarih)}</td>
             <td class="hisse-kod">${sp.hisse}</td>
             <td class="num"><b>×${Number.isInteger(sp.oran) ? sp.oran : sp.oran.toFixed(4)}</b></td>
             <td class="num">%${fmtTL(sp.yuzde, 2)}</td>
             <td><span class="badge ${sp.kaynak === 'Manuel' ? 'b-ipo' : 'b-alis'}">${sp.kaynak}</span></td>
-            <td style="text-align:center;">
-              ${sp.kaynak === "Manuel"
-                ? `<button class="btn btn-danger btn-sm" type="button" onclick="deleteManualSplit('${sp.hisse}','${sp.tarih}')">Sil</button>`
-                : `<span style="color:var(--muted);font-size:11px;">Otomatik</span>`}
-            </td>
-          </tr>
-        `).join("");
+            <td style="text-align:center;">${sp.kaynak === "Manuel"
+              ? `<button class="btn btn-danger btn-sm" type="button" onclick="deleteManualSplit('${sp.hisse}','${sp.tarih}')">Sil</button>`
+              : `<span style="color:var(--muted);font-size:11px;">Otomatik</span>`}</td>
+          </tr>`).join("");
       }
     }
 
@@ -1757,28 +988,21 @@
         applyData(await res.json());
       } catch (err) {
         document.getElementById("metaInfo").textContent = "Veri bekleniyor";
-        document.getElementById("portTbody").innerHTML =
-          `<tr><td colspan="9" class="status">veriler.json okunamadı. Birkaç saniye sonra sayfayı yenileyin.</td></tr>`;
-        document.getElementById("tbody").innerHTML =
-          `<tr><td colspan="10" class="status">veriler.json okunamadı. Birkaç saniye sonra sayfayı yenileyin.</td></tr>`;
+        const msg = `<tr><td colspan="10" class="status">veriler.json okunamadı. Birkaç saniye sonra sayfayı yenileyin.</td></tr>`;
+        document.getElementById("portTbody").innerHTML = msg;
+        document.getElementById("tbody").innerHTML = msg;
       }
     }
 
     // ==========================================
-    // MUTABAKAT & MANUEL BÖLÜNME KAYITLARI
+    // MUTABAKAT & MANUEL BÖLÜNME
     // ==========================================
     async function saveMutabakat() {
-      if (!getToken()) {
-        pendingAction = () => saveMutabakat();
-        openTokenModal();
-        return;
-      }
-      const inputs = document.querySelectorAll(".inp-real");
+      if (!getToken()) { pendingAction = () => saveMutabakat(); openTokenModal(); return; }
       const lines = ["ARACI_KURUM,HISSE,RESMI_BAKIYE"];
-      inputs.forEach(inp => {
+      document.querySelectorAll(".inp-real").forEach(inp => {
         lines.push(`${inp.dataset.kurum},${inp.dataset.hisse},${inp.value.trim()}`);
       });
-
       document.getElementById("auditModal").classList.remove("open");
       setProgress("loading", "Mutabakat teyitleri GitHub'a kaydediliyor...");
       try {
@@ -1794,11 +1018,7 @@
     }
 
     async function addManualSplit() {
-      if (!getToken()) {
-        pendingAction = () => addManualSplit();
-        openTokenModal();
-        return;
-      }
+      if (!getToken()) { pendingAction = () => addManualSplit(); openTokenModal(); return; }
       const hisse = document.getElementById("spHisse").value.trim().toUpperCase();
       const tarih = document.getElementById("spTarih").value;
       const oran = parseFloat(document.getElementById("spOran").value);
@@ -1806,7 +1026,6 @@
         alert("Lütfen hisse, tarih ve geçerli bir bedelsiz oranı/çarpan girin.");
         return;
       }
-
       document.getElementById("auditModal").classList.remove("open");
       setProgress("loading", `${hisse} bölünmesi kaydediliyor...`);
       try {
@@ -1823,11 +1042,9 @@
         }
         lines.push(`${hisse},${tarih},${oran}`);
         await ghPutFile(path, lines.join("\n") + "\n", `Bölünme eklendi: ${hisse} ${tarih} x${oran}`, sha);
-
         document.getElementById("spHisse").value = "";
         document.getElementById("spYuzde").value = "";
         document.getElementById("spOran").value = "";
-
         await waitForRatesAndRefresh(prevSha, `${hisse} bölünmesi (×${oran}) işlendi!`);
       } catch (err) {
         setProgress("err", `Bölünme kayıt hatası: ${err.message}`);
@@ -1835,13 +1052,8 @@
     }
 
     window.deleteManualSplit = async function (hisse, tarih) {
-      if (!getToken()) {
-        pendingAction = () => window.deleteManualSplit(hisse, tarih);
-        openTokenModal();
-        return;
-      }
+      if (!getToken()) { pendingAction = () => window.deleteManualSplit(hisse, tarih); openTokenModal(); return; }
       if (!confirm(`${hisse} (${fmtDate(tarih)}) manuel bölünme kaydı silinsin mi?`)) return;
-
       document.getElementById("auditModal").classList.remove("open");
       setProgress("loading", "Manuel bölünme siliniyor...");
       try {
@@ -1860,15 +1072,110 @@
     };
 
     // ==========================================
+    // TEKİL İŞLEM EKLE & GÜVENLİ SİL
+    // ==========================================
+    function calcAutoTotal() {
+      const lot = parseFloat(document.getElementById("inLot").value);
+      const fiyat = parseFloat(document.getElementById("inFiyat").value);
+      if (!isNaN(lot) && !isNaN(fiyat)) document.getElementById("inToplam").value = (lot * fiyat).toFixed(2);
+    }
+
+    async function saveSingleTrade() {
+      if (!getToken()) { pendingAction = () => saveSingleTrade(); openTokenModal(); return; }
+
+      const tarih = document.getElementById("inTarih").value;
+      let kurum = document.getElementById("inKurum").value;
+      if (kurum === "Diğer") kurum = document.getElementById("inCustomKurum").value.trim();
+      const hisse = cleanTicker(document.getElementById("inHisse").value);
+      const tip = document.getElementById("inTip").value;
+      const lot = parseFloat(document.getElementById("inLot").value);
+      const fiyat = parseFloat(document.getElementById("inFiyat").value);
+
+      if (!tarih || !kurum || !hisse || isNaN(lot) || lot <= 0 || isNaN(fiyat) || fiyat < 0) {
+        alert("Lütfen tüm alanları eksiksiz doldurun.");
+        return;
+      }
+      const toplam = Number((lot * fiyat).toFixed(2));
+
+      const mukerrer = allData.some(r =>
+        r.tarih === tarih && r.araci_kurum === kurum && r.hisse === hisse && r.islem_tipi === tip &&
+        Math.abs(Number(r.lot_ham ?? r.lot) - lot) < 1e-6 && Math.abs(Number(r.fiyat_ham ?? r.fiyat) - fiyat) < 1e-6
+      );
+      if (mukerrer && !confirm("Aynı gün, kurum, hisse, lot ve fiyatla bir kayıt zaten var. Yine de eklensin mi?")) return;
+
+      if (tip.includes("SATIŞ")) {
+        const net = allData
+          .filter(r => r.araci_kurum === kurum && r.hisse === hisse)
+          .reduce((s, r) => s + (r.islem_tipi.includes("SATIŞ") ? -Number(r.lot) : Number(r.lot)), 0);
+        if (lot > net + 0.005 &&
+            !confirm(`${kurum} içinde ${hisse} için elde ${fmtTL(net, 2)} lot görünüyor. ${lot} lot satış yine de girilsin mi?`)) return;
+      }
+
+      document.getElementById("singleModal").classList.remove("open");
+      setProgress("loading", `${hisse} işlemi GitHub'a kaydediliyor...`);
+      try {
+        const prevMeta = await ghGetFile("veriler.json").catch(() => null);
+        const prevSha = prevMeta ? prevMeta.sha : null;
+        const path = "veriler/manuel_islemler.csv";
+        const existing = await ghGetFile(path);
+        let content = CSV_HEADER + "\n";
+        let sha = null;
+        if (existing) {
+          sha = existing.sha;
+          content = fromBase64Utf8(existing.content).replace(/\r\n/g, "\n");
+          if (!content.endsWith("\n")) content += "\n";
+        }
+        content += `${tarih},${kurum},${hisse},${tip},${lot},${fiyat},${toplam.toFixed(2)}\n`;
+        await ghPutFile(path, content, `Yeni işlem: ${tarih} ${hisse} ${tip}`, sha);
+        ["inHisse", "inLot", "inFiyat", "inToplam"].forEach(id => document.getElementById(id).value = "");
+        await waitForRatesAndRefresh(prevSha, `${hisse} işlemi eklendi!`);
+      } catch (err) {
+        setProgress("err", `Hata: ${err.message}`);
+      }
+    }
+
+    // Güvenli silme: satır no + içerik (tarih, hisse, lot) doğrulanır
+    window.deleteSingleRow = async function (kaynak, satirNo, label, tarih, hisse, lotHam) {
+      if (!kaynak || satirNo < 0) { alert("Kaynak satır bilgisi bulunamadı."); return; }
+      if (!getToken()) { pendingAction = () => window.deleteSingleRow(kaynak, satirNo, label, tarih, hisse, lotHam); openTokenModal(); return; }
+      if (!confirm(`"${label}" kaydını silmek istediğinize emin misiniz?`)) return;
+
+      setProgress("loading", `Kayıt siliniyor: ${label}...`);
+      try {
+        const prevMeta = await ghGetFile("veriler.json").catch(() => null);
+        const prevSha = prevMeta ? prevMeta.sha : null;
+        const fileObj = await ghGetFile(kaynak);
+        if (!fileObj) throw new Error("Dosya bulunamadı.");
+        const lines = fromBase64Utf8(fileObj.content).replace(/\r\n/g, "\n").split("\n").filter(l => l.trim() !== "");
+        const header = lines[0];
+        const dataLines = lines.slice(1);
+        if (satirNo >= dataLines.length) throw new Error("Satır sırası değişmiş, sayfayı yenileyin.");
+
+        // İçerik doğrulaması: satırın hisse kodu ve lotu beklenenle uyuşmalı
+        const cols = dataLines[satirNo].split(",");
+        const satirHisse = cleanTicker(cols[2] || "");
+        const satirLot = parseFlexNum(cols[4]);
+        if (satirHisse !== hisse || Math.abs(satirLot - Number(lotHam)) > 0.0001) {
+          throw new Error("Satır içeriği uyuşmuyor (dosya değişmiş olabilir). Sayfayı yenileyip tekrar deneyin.");
+        }
+
+        dataLines.splice(satirNo, 1);
+        await ghPutFile(kaynak, [header, ...dataLines].join("\n") + "\n", `Silindi: ${label}`, fileObj.sha);
+        await waitForRatesAndRefresh(prevSha, `"${label}" silindi!`);
+      } catch (err) {
+        setProgress("err", `Silme hatası: ${err.message}`);
+      }
+    };
+
+
+    // ==========================================
     // DOSYA AYRIŞTIRICILAR (OYAK XLS/PDF, İŞBANK PDF, CSV)
     // ==========================================
     function excelDateToIso(v) {
       if (v instanceof Date && !isNaN(v)) {
         return `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, "0")}-${String(v.getDate()).padStart(2, "0")}`;
       }
-      if (typeof v === "number") {
-        return new Date(Math.round((v - 25569) * 86400 * 1000)).toISOString().slice(0, 10);
-      }
+      if (typeof v === "number") return new Date(Math.round((v - 25569) * 86400 * 1000)).toISOString().slice(0, 10);
       const s = String(v || "").trim();
       let m = s.match(/^(\d{2})[./](\d{2})[./](\d{4})/);
       if (m) return `${m[3]}-${m[2]}-${m[1]}`;
@@ -1885,31 +1192,77 @@
         s = s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
       } else if (s.includes(",")) {
         const parts = s.split(",");
-        if (parts.length >= 2 && parts[parts.length - 1].length === 3 && /^\d+$/.test(parts[parts.length - 1])) {
-          s = s.replace(/,/g, "");
-        } else {
-          s = s.replace(",", ".");
-        }
+        if (parts.length >= 2 && parts[parts.length - 1].length === 3 && /^\d+$/.test(parts[parts.length - 1])) s = s.replace(/,/g, "");
+        else s = s.replace(",", ".");
       }
       return parseFloat(s) || 0;
     }
 
-    function cleanTicker(code) {
-      return String(code || "").trim().toUpperCase().replace(/\.E$/, "");
+    function cleanTicker(code) { return String(code || "").trim().toUpperCase().replace(/\.E$/, ""); }
+
+    const RE_HS = /^(\d{2})[./](\d{2})[./](\d{4})\s+Ref\s*=\s*\S+\s+(HA|HS)\s+([\d.,]+)\s*[xX×]\s*([\d.,]+)\s+([A-Z][A-Z0-9]{1,8})(?:\.E)?\b/;
+    const RE_FON = /^([\d.,]+)\s+liradan\s+([\d.,]+)\s+pay\s+([A-Z][A-Z0-9]{1,8})\s*-/i;
+
+    function numLot(lot) { return Number.isInteger(lot) ? lot : Number(lot.toFixed(4)); }
+
+    // Oyak: hem XLS hem PDF için ortak satır işleyici (haTahsil/haIade ile halka arz eşleştirme)
+    function oyakRowsToTx(rows, strictTalepNo) {
+      const tx = [], haTahsil = {}, haIade = {};
+      const talep = strictTalepNo ? "(\\d{3,})" : "(\\d+)";
+      const reHa1 = new RegExp(`^${talep}\\s+(\\d+)\\s+adet\\s+([A-Z][A-Z0-9]{1,8})\\s+Halka Arz Tahsil`, "i");
+      const reHa2 = new RegExp(`^${talep}\\s*:\\s*talep numaralı\\s+([A-Z][A-Z0-9]{1,8})\\s+Halka Arz Tahsilat[ıi],\\s*(\\d+)\\s+adet`, "i");
+      const reIade = new RegExp(`^${talep}\\s+.*\\s+(\\d+)\\s+([A-Z][A-Z0-9]{1,8})\\s+için iade`, "i");
+
+      for (const r of rows) {
+        const acik = r.acik.replace(/\s+/g, " ").trim();
+        const mHs = acik.match(RE_HS);
+        if (mHs) {
+          const [, dd, mm, yyyy, kod, fiyatS, lotS, hisse] = mHs;
+          const fiyat = parseFlexNum(fiyatS), lot = parseFlexNum(lotS);
+          const calc = Number((lot * fiyat).toFixed(2));
+          const colVal = kod === "HA" ? r.borc : r.alacak;
+          const tutar = (colVal > 0 && Math.abs(colVal - calc) / Math.max(calc, 1) < 0.05) ? colVal : calc;
+          tx.push({ TARIH: `${yyyy}-${mm}-${dd}`, ARACI_KURUM: "Oyak Yatırım", HISSE: cleanTicker(hisse),
+            ISLEM_TIPI: kod === "HA" ? "ALIŞ" : "SATIŞ", LOT_SAYISI: numLot(lot), FIYAT: Number(fiyat.toFixed(4)), TOPLAM_DEGER: Number(tutar.toFixed(2)) });
+          continue;
+        }
+        const mFon = acik.match(RE_FON);
+        if (mFon && r.tarihIso) {
+          const fiyat = parseFlexNum(mFon[1]), lot = parseFlexNum(mFon[2]);
+          const calc = Number((lot * fiyat).toFixed(2));
+          const colVal = r.alacak > 0 ? r.alacak : r.borc;
+          const tutar = (colVal > 0 && Math.abs(colVal - calc) / Math.max(calc, 1) < 0.05) ? colVal : calc;
+          tx.push({ TARIH: r.tarihIso, ARACI_KURUM: "Oyak Yatırım", HISSE: cleanTicker(mFon[3]),
+            ISLEM_TIPI: r.alacak > 0 ? "FON SATIŞ" : "FON ALIŞ", LOT_SAYISI: numLot(lot), FIYAT: Number(fiyat.toFixed(6)), TOPLAM_DEGER: Number(tutar.toFixed(2)) });
+          continue;
+        }
+        const mHa1 = acik.match(reHa1), mHa2 = acik.match(reHa2), mIade = acik.match(reIade);
+        if (mHa1 && r.tarihIso) haTahsil[mHa1[1]] = { tarih: r.tarihIso, hisse: cleanTicker(mHa1[3]), talepLot: parseFloat(mHa1[2]), tahsil: r.borc || r.alacak };
+        else if (mHa2 && r.tarihIso) haTahsil[mHa2[1]] = { tarih: r.tarihIso, hisse: cleanTicker(mHa2[2]), talepLot: parseFloat(mHa2[3]), tahsil: r.borc || r.alacak };
+        else if (mIade) haIade[mIade[1]] = r.alacak || r.borc;
+      }
+
+      for (const info of Object.entries(haTahsil)) {
+        const i = info[1], tno = info[0];
+        if (!i.tahsil || !i.talepLot) continue;
+        const birim = i.tahsil / i.talepLot;
+        const netTutar = Number((i.tahsil - (haIade[tno] || 0)).toFixed(2));
+        const netLot = Number((netTutar / birim).toFixed(4));
+        if (netLot > 0) tx.push({ TARIH: i.tarih, ARACI_KURUM: "Oyak Yatırım", HISSE: i.hisse, ISLEM_TIPI: "HALKA ARZ",
+          LOT_SAYISI: netLot, FIYAT: Number(birim.toFixed(4)), TOPLAM_DEGER: netTutar });
+      }
+      return tx;
     }
 
     function parseOyakWorkbook(arrayBuffer) {
       const wb = XLSX.read(arrayBuffer, { type: "array", cellDates: true });
-      const sheet = wb.Sheets[wb.SheetNames[0]];
-      const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true });
-
+      const matrix = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true });
       let hdrIdx = -1, cTarih = 9, cAcik = 10, cBorc = 16, cAlacak = 19;
       for (let i = 0; i < Math.min(matrix.length, 45); i++) {
         const row = matrix[i] || [];
         const acikPos = row.findIndex(c => String(c || "").trim() === "Açıklama");
         if (acikPos !== -1) {
-          hdrIdx = i;
-          cAcik = acikPos;
+          hdrIdx = i; cAcik = acikPos;
           const tPos = row.findIndex(c => String(c || "").trim() === "Tarih");
           const bPos = row.findIndex(c => String(c || "").includes("Borç"));
           const aPos = row.findIndex(c => String(c || "").includes("Alacak"));
@@ -1919,109 +1272,28 @@
           break;
         }
       }
-
-      const tx = [];
-      const haTahsil = {};
-      const haIade = {};
-
+      const rows = [];
       for (let i = hdrIdx + 1; i < matrix.length; i++) {
         const row = matrix[i];
         if (!row || !row[cAcik]) continue;
-        const acik = String(row[cAcik]).trim();
-        const takasIso = excelDateToIso(row[cTarih]);
-        const borc = parseFlexNum(row[cBorc]);
-        const alacak = parseFlexNum(row[cAlacak]);
-
-        const mHs = acik.match(/^(\d{2})[./](\d{2})[./](\d{4})\s+Ref\s*=\s*\S+\s+(HA|HS)\s+([\d.,]+)\s*[xX×]\s*([\d.,]+)\s+([A-Z][A-Z0-9]{1,8})(?:\.E)?\b/);
-        if (mHs) {
-          const [, dd, mm, yyyy, kod, fiyatS, lotS, hisse] = mHs;
-          const fiyat = parseFlexNum(fiyatS);
-          const lot = parseFlexNum(lotS);
-          const tip = kod === "HA" ? "ALIŞ" : "SATIŞ";
-          const tutar = kod === "HA" ? borc : alacak;
-          tx.push({
-            TARIH: `${yyyy}-${mm}-${dd}`,
-            ARACI_KURUM: "Oyak Yatırım",
-            HISSE: cleanTicker(hisse),
-            ISLEM_TIPI: tip,
-            LOT_SAYISI: Number.isInteger(lot) ? lot : Number(lot.toFixed(4)),
-            FIYAT: Number(fiyat.toFixed(4)),
-            TOPLAM_DEGER: Number((tutar || lot * fiyat).toFixed(2)),
-          });
-          continue;
-        }
-
-        const mFon = acik.match(/^([\d.,]+)\s+liradan\s+([\d.,]+)\s+pay\s+([A-Z][A-Z0-9]{1,8})\s*-/i);
-        if (mFon) {
-          const fiyat = parseFlexNum(mFon[1]);
-          const lot = parseFlexNum(mFon[2]);
-          const fon = cleanTicker(mFon[3]);
-          const tip = alacak > 0 ? "FON SATIŞ" : "FON ALIŞ";
-          const calc = Number((lot * fiyat).toFixed(2));
-          const colVal = alacak > 0 ? alacak : borc;
-          const tutar = (colVal > 0 && Math.abs(colVal - calc) / Math.max(calc, 1) < 0.05) ? colVal : calc;
-          tx.push({
-            TARIH: takasIso,
-            ARACI_KURUM: "Oyak Yatırım",
-            HISSE: fon,
-            ISLEM_TIPI: tip,
-            LOT_SAYISI: Number.isInteger(lot) ? lot : Number(lot.toFixed(4)),
-            FIYAT: Number(fiyat.toFixed(6)),
-            TOPLAM_DEGER: Number(tutar.toFixed(2)),
-          });
-          continue;
-        }
-
-        const mHa1 = acik.match(/^(\d+)\s+(\d+)\s+adet\s+([A-Z][A-Z0-9]{1,8})\s+Halka Arz Tahsil/i);
-        const mHa2 = acik.match(/^(\d+)\s*:\s*talep numaralı\s+([A-Z][A-Z0-9]{1,8})\s+Halka Arz Tahsilat[ıi],\s*(\d+)\s+adet/i);
-        const mIade = acik.match(/^(\d+)\s+.*\s+(\d+)\s+([A-Z][A-Z0-9]{1,8})\s+için iade/i);
-        if (mHa1) {
-          haTahsil[mHa1[1]] = { tarih: takasIso, hisse: cleanTicker(mHa1[3]), talepLot: parseFloat(mHa1[2]), tahsil: borc };
-        } else if (mHa2) {
-          haTahsil[mHa2[1]] = { tarih: takasIso, hisse: cleanTicker(mHa2[2]), talepLot: parseFloat(mHa2[3]), tahsil: borc };
-        } else if (mIade) {
-          haIade[mIade[1]] = alacak;
-        }
+        rows.push({ tarihIso: excelDateToIso(row[cTarih]), acik: String(row[cAcik]).trim(), borc: parseFlexNum(row[cBorc]), alacak: parseFlexNum(row[cAlacak]) });
       }
-
-      for (const [tno, info] of Object.entries(haTahsil)) {
-        const birim = info.tahsil / info.talepLot;
-        const iade = haIade[tno] || 0;
-        const netTutar = Number((info.tahsil - iade).toFixed(2));
-        const netLot = Number((netTutar / birim).toFixed(4));
-        if (netLot > 0) {
-          tx.push({
-            TARIH: info.tarih,
-            ARACI_KURUM: "Oyak Yatırım",
-            HISSE: info.hisse,
-            ISLEM_TIPI: "HALKA ARZ",
-            LOT_SAYISI: Number.isInteger(netLot) ? netLot : netLot,
-            FIYAT: Number(birim.toFixed(4)),
-            TOPLAM_DEGER: netTutar,
-          });
-        }
-      }
-      return tx;
+      return oyakRowsToTx(rows, false);
     }
 
     async function extractPdfContent(arrayBuffer) {
       const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
       let fullText = "";
       const pages = [];
-
       for (let p = 1; p <= pdf.numPages; p++) {
         const page = await pdf.getPage(p);
         const tc = await page.getTextContent();
         fullText += tc.items.map(it => it.str).join(" ") + "\n";
-
         const pageItems = [];
         for (const it of tc.items) {
           const str = (it.str || "").trim();
           if (!str) continue;
-          const x = it.transform ? it.transform[4] : 0;
-          const y = it.transform ? it.transform[5] : 0;
-          const w = it.width || 0;
-          pageItems.push({ x, y, w, str });
+          pageItems.push({ x: it.transform ? it.transform[4] : 0, y: it.transform ? it.transform[5] : 0, w: it.width || 0, str });
         }
         pages.push(pageItems);
       }
@@ -2031,15 +1303,11 @@
     function parseOyakPdfPages(pages) {
       const tableRows = [];
       let bounds = null;
-
       for (const pageItems of pages) {
         const buckets = [];
         for (const it of pageItems) {
           let b = buckets.find(bk => Math.abs(bk.y - it.y) <= 4.5);
-          if (!b) {
-            b = { y: it.y, items: [] };
-            buckets.push(b);
-          }
+          if (!b) { b = { y: it.y, items: [] }; buckets.push(b); }
           b.items.push(it);
         }
         buckets.sort((a, b) => b.y - a.y);
@@ -2055,208 +1323,75 @@
             const itBorc = b.items.find(i => i.str.includes("Borç"));
             const itAlacak = b.items.find(i => i.str.includes("Alacak"));
             const itBakiye = b.items.find(i => i.str.includes("Bakiye"));
-
             const xTarih = itTarih ? itTarih.x : 133;
             const xAcik = itAcik ? itAcik.x : 181;
             const xBorc = itBorc ? itBorc.x : 399;
             const rBorc = itBorc ? (itBorc.x + (itBorc.w || 49)) : 448;
             const rAlacak = itAlacak ? (itAlacak.x + (itAlacak.w || 58)) : 520;
             const rBakiye = itBakiye ? (itBakiye.x + (itBakiye.w || 29)) : 587;
-
-            bounds = {
-              bTarih: xTarih - 8,
-              bAcik: xAcik - 8,
-              bBorc: xBorc - 12,
-              midBorcAlacak: (rBorc + rAlacak) / 2,
-              midAlacakBakiye: (rAlacak + rBakiye) / 2,
-            };
+            bounds = { bTarih: xTarih - 8, bAcik: xAcik - 8, bBorc: xBorc - 12, midBorcAlacak: (rBorc + rAlacak) / 2, midAlacakBakiye: (rAlacak + rBakiye) / 2 };
             break;
           }
         }
-
         if (headerY === null || !bounds) continue;
 
         for (const b of buckets) {
           if (b.y >= headerY - 2) continue;
           b.items.sort((a, c) => a.x - c.x);
-
           const cHesap = [], cTarih = [], cAcik = [], cBorc = [], cAlacak = [];
           for (const it of b.items) {
-            if (it.x < bounds.bTarih) {
-              cHesap.push(it.str);
-            } else if (it.x < bounds.bAcik) {
-              cTarih.push(it.str);
-            } else if (it.x < bounds.bBorc) {
-              cAcik.push(it.str);
-            } else {
+            if (it.x < bounds.bTarih) cHesap.push(it.str);
+            else if (it.x < bounds.bAcik) cTarih.push(it.str);
+            else if (it.x < bounds.bBorc) cAcik.push(it.str);
+            else {
               const rx = it.x + (it.w || 0);
               if (rx <= bounds.midBorcAlacak) cBorc.push(it.str);
               else if (rx <= bounds.midAlacakBakiye) cAlacak.push(it.str);
             }
           }
-
-          const hesapS = cHesap.join(" ").trim();
-          const tarihS = cTarih.join(" ").trim();
-          const acikS = cAcik.join(" ").trim();
-          const borcS = cBorc.join(" ").trim();
-          const alacakS = cAlacak.join(" ").trim();
-
+          const hesapS = cHesap.join(" ").trim(), tarihS = cTarih.join(" ").trim(), acikS = cAcik.join(" ").trim();
+          const borcS = cBorc.join(" ").trim(), alacakS = cAlacak.join(" ").trim();
           if (/^\d{2}[./]\d{2}[./]\d{4}$/.test(tarihS) || (hesapS && (borcS || alacakS))) {
-            tableRows.push({
-              tarihIso: excelDateToIso(tarihS),
-              acik: acikS,
-              borc: Math.abs(parseFlexNum(borcS)),
-              alacak: Math.abs(parseFlexNum(alacakS)),
-            });
+            tableRows.push({ tarihIso: excelDateToIso(tarihS), acik: acikS, borc: Math.abs(parseFlexNum(borcS)), alacak: Math.abs(parseFlexNum(alacakS)) });
           } else if (acikS && tableRows.length > 0) {
             tableRows[tableRows.length - 1].acik = (tableRows[tableRows.length - 1].acik + " " + acikS).trim();
           }
         }
       }
-
-      const tx = [];
-      const haTahsil = {};
-      const haIade = {};
-
-      for (const r of tableRows) {
-        const acik = r.acik.replace(/\s+/g, " ").trim();
-
-        const mHs = acik.match(/^(\d{2})[./](\d{2})[./](\d{4})\s+Ref\s*=\s*\S+\s+(HA|HS)\s+([\d.,]+)\s*[xX×]\s*([\d.,]+)\s+([A-Z][A-Z0-9]{1,8})(?:\.E)?\b/);
-        if (mHs) {
-          const [, dd, mm, yyyy, kod, fiyatS, lotS, hisse] = mHs;
-          const fiyat = parseFlexNum(fiyatS);
-          const lot = parseFlexNum(lotS);
-          const tip = kod === "HA" ? "ALIŞ" : "SATIŞ";
-          const calc = Number((lot * fiyat).toFixed(2));
-          const colVal = kod === "HA" ? r.borc : r.alacak;
-          const tutar = (colVal > 0 && Math.abs(colVal - calc) / Math.max(calc, 1) < 0.05) ? colVal : calc;
-          tx.push({
-            TARIH: `${yyyy}-${mm}-${dd}`,
-            ARACI_KURUM: "Oyak Yatırım",
-            HISSE: cleanTicker(hisse),
-            ISLEM_TIPI: tip,
-            LOT_SAYISI: Number.isInteger(lot) ? lot : Number(lot.toFixed(4)),
-            FIYAT: Number(fiyat.toFixed(4)),
-            TOPLAM_DEGER: Number(tutar.toFixed(2)),
-          });
-          continue;
-        }
-
-        const mFon = acik.match(/^([\d.,]+)\s+liradan\s+([\d.,]+)\s+pay\s+([A-Z][A-Z0-9]{1,8})\s*-/i);
-        if (mFon && r.tarihIso) {
-          const fiyat = parseFlexNum(mFon[1]);
-          const lot = parseFlexNum(mFon[2]);
-          const fon = cleanTicker(mFon[3]);
-          const tip = r.alacak > 0 ? "FON SATIŞ" : "FON ALIŞ";
-          const calc = Number((lot * fiyat).toFixed(2));
-          const colVal = r.alacak > 0 ? r.alacak : r.borc;
-          const tutar = (colVal > 0 && Math.abs(colVal - calc) / Math.max(calc, 1) < 0.05) ? colVal : calc;
-          tx.push({
-            TARIH: r.tarihIso,
-            ARACI_KURUM: "Oyak Yatırım",
-            HISSE: fon,
-            ISLEM_TIPI: tip,
-            LOT_SAYISI: Number.isInteger(lot) ? lot : Number(lot.toFixed(4)),
-            FIYAT: Number(fiyat.toFixed(6)),
-            TOPLAM_DEGER: Number(tutar.toFixed(2)),
-          });
-          continue;
-        }
-
-        const mHa1 = acik.match(/^(\d{3,})\s+(\d+)\s+adet\s+([A-Z][A-Z0-9]{1,8})\s+Halka Arz Tahsil/i);
-        const mHa2 = acik.match(/^(\d{3,})\s*:\s*talep numaralı\s+([A-Z][A-Z0-9]{1,8})\s+Halka Arz Tahsilat[ıi],\s*(\d+)\s+adet/i);
-        const mIade = acik.match(/^(\d{3,})\s+.*\s+(\d+)\s+([A-Z][A-Z0-9]{1,8})\s+için iade/i);
-        if (mHa1 && r.tarihIso) {
-          haTahsil[mHa1[1]] = { tarih: r.tarihIso, hisse: cleanTicker(mHa1[3]), talepLot: parseFloat(mHa1[2]), tahsil: r.borc || r.alacak };
-        } else if (mHa2 && r.tarihIso) {
-          haTahsil[mHa2[1]] = { tarih: r.tarihIso, hisse: cleanTicker(mHa2[2]), talepLot: parseFloat(mHa2[3]), tahsil: r.borc || r.alacak };
-        } else if (mIade) {
-          haIade[mIade[1]] = r.alacak || r.borc;
-        }
-      }
-
-      for (const [tno, info] of Object.entries(haTahsil)) {
-        if (!info.tahsil || !info.talepLot) continue;
-        const birim = info.tahsil / info.talepLot;
-        const iade = haIade[tno] || 0;
-        const netTutar = Number((info.tahsil - iade).toFixed(2));
-        const netLot = Number((netTutar / birim).toFixed(4));
-        if (netLot > 0) {
-          tx.push({
-            TARIH: info.tarih,
-            ARACI_KURUM: "Oyak Yatırım",
-            HISSE: info.hisse,
-            ISLEM_TIPI: "HALKA ARZ",
-            LOT_SAYISI: Number.isInteger(netLot) ? netLot : netLot,
-            FIYAT: Number(birim.toFixed(4)),
-            TOPLAM_DEGER: netTutar,
-          });
-        }
-      }
-
-      return tx;
+      return oyakRowsToTx(tableRows, true);
     }
 
     function parseIsbankPdfText(fullText) {
       const chunks = fullText.split(/(?=\d{2}\/\d{2}\/\d{4}-\d{2}:\d{2}:\d{2})/);
       const parseTr = (s) => parseFloat(s.replace(/\./g, "").replace(",", "."));
       const parseEn = (s) => parseFloat(s.replace(/[+\s,]/g, ""));
-      const toDateObj = (dmy) => {
-        const [d, m, y] = dmy.split("/");
-        return new Date(`${y}-${m}-${d}T00:00:00`);
-      };
-      const dmyToIso = (dmy) => {
-        const [d, m, y] = dmy.split("/");
-        return `${y}-${m}-${d}`;
-      };
+      const toDateObj = (dmy) => { const [d, m, y] = dmy.split("/"); return new Date(`${y}-${m}-${d}T00:00:00`); };
+      const dmyToIso = (dmy) => { const [d, m, y] = dmy.split("/"); return `${y}-${m}-${d}`; };
 
       const parsed = [];
       for (let c of chunks) {
         c = c.replace(/\s+/g, " ").trim();
         const m = c.match(/^(\d{2}\/\d{2}\/\d{4})-\d{2}:\d{2}:\d{2}\s*(\d{8})\s*(Sistem|İşCep|İnternet|Diğer|Şube)\s*(-?[\d.]+,\d{2})\s*(-?[\d.]+,\d{2})\s*(-?[\d.]+,\d{2})?\s*(QA|QZ|HX|ZG|MN|QX|QY)\s*(.*)$/);
         if (!m) continue;
-        parsed.push({
-          tarih: m[1],
-          dt: toDateObj(m[1]),
-          tutar: Math.abs(parseTr(m[4])),
-          kod: m[7],
-          acik: m[8].split(/Sayfa \d+|İşlem Tarihi|\(\*\) Bloke/)[0].trim(),
-        });
+        parsed.push({ tarih: m[1], dt: toDateObj(m[1]), tutar: Math.abs(parseTr(m[4])), kod: m[7], acik: m[8].split(/Sayfa \d+|İşlem Tarihi|\(\*\) Bloke/)[0].trim() });
       }
 
       const orders = [];
       for (const p of parsed) {
         if (p.kod === "QX" || p.kod === "QY") {
-          const hm = p.acik.match(/^([A-Z0-9]+)\s*-/);
-          const am = p.acik.match(/Adet:\s*([+-]?\s*[\d,.]+)/);
-          const fm = p.acik.match(/Fiyat\/Faiz:\s*([+-]?[\d,.]+)/);
-          if (hm && am && fm) {
-            orders.push({
-              dt: p.dt,
-              tarih: p.tarih,
-              hisse: hm[1],
-              tip: p.kod === "QX" ? "ALIŞ" : "SATIŞ",
-              lot: Math.abs(parseEn(am[1])),
-              used: false,
-            });
-          }
+          const hm = p.acik.match(/^([A-Z0-9]+)\s*-/), am = p.acik.match(/Adet:\s*([+-]?\s*[\d,.]+)/), fm = p.acik.match(/Fiyat\/Faiz:\s*([+-]?[\d,.]+)/);
+          if (hm && am && fm) orders.push({ dt: p.dt, tarih: p.tarih, hisse: hm[1], tip: p.kod === "QX" ? "ALIŞ" : "SATIŞ", lot: Math.abs(parseEn(am[1])), used: false });
         }
       }
 
       function findOrderIso(settleDt, hisse, tip, lot, fallbackDmy) {
         for (const o of orders) {
           const diff = (settleDt - o.dt) / 86400000;
-          if (!o.used && o.hisse === hisse && o.tip === tip && Math.abs(o.lot - lot) < 0.01 && diff >= 1 && diff <= 10) {
-            o.used = true;
-            return dmyToIso(o.tarih);
-          }
+          if (!o.used && o.hisse === hisse && o.tip === tip && Math.abs(o.lot - lot) < 0.01 && diff >= 1 && diff <= 10) { o.used = true; return dmyToIso(o.tarih); }
         }
         for (const o of orders) {
           const diff = (settleDt - o.dt) / 86400000;
-          if (!o.used && o.hisse === hisse && o.tip === tip && o.lot >= lot && diff >= 1 && diff <= 10) {
-            o.used = true;
-            return dmyToIso(o.tarih);
-          }
+          if (!o.used && o.hisse === hisse && o.tip === tip && o.lot >= lot && diff >= 1 && diff <= 10) { o.used = true; return dmyToIso(o.tarih); }
         }
         return dmyToIso(fallbackDmy);
       }
@@ -2264,55 +1399,26 @@
       const tx = [];
       for (const p of parsed) {
         if (p.kod === "QA" || p.kod === "QZ" || p.kod === "ZG") {
-          const hm = p.acik.match(/^([A-Z0-9]+)\s*-/);
-          const fm = p.acik.match(/Fiyat\/Faiz:\s*([+-]?[\d,.]+)/);
-          const am = p.acik.match(/Adet:\s*([+-]?\s*[\d,.]+)/);
+          const hm = p.acik.match(/^([A-Z0-9]+)\s*-/), fm = p.acik.match(/Fiyat\/Faiz:\s*([+-]?[\d,.]+)/), am = p.acik.match(/Adet:\s*([+-]?\s*[\d,.]+)/);
           if (!hm || !fm || !am) continue;
           const fiyat = Math.abs(parseEn(fm[1]));
           if (p.kod === "QA" && fiyat < 0.05) continue;
           const lot = Math.abs(parseEn(am[1]));
           const tip = p.kod === "QZ" ? "SATIŞ" : "ALIŞ";
-          tx.push({
-            TARIH: findOrderIso(p.dt, hm[1], tip, lot, p.tarih),
-            ARACI_KURUM: "İş Bankası",
-            HISSE: cleanTicker(hm[1]),
-            ISLEM_TIPI: tip,
-            LOT_SAYISI: Number.isInteger(lot) ? lot : Number(lot.toFixed(4)),
-            FIYAT: Number(fiyat.toFixed(4)),
-            TOPLAM_DEGER: Number(p.tutar.toFixed(2)),
-          });
+          tx.push({ TARIH: findOrderIso(p.dt, hm[1], tip, lot, p.tarih), ARACI_KURUM: "İş Bankası", HISSE: cleanTicker(hm[1]),
+            ISLEM_TIPI: tip, LOT_SAYISI: numLot(lot), FIYAT: Number(fiyat.toFixed(4)), TOPLAM_DEGER: Number(p.tutar.toFixed(2)) });
         } else if (p.kod === "HX" && p.acik.includes("Adet:")) {
-          const hm = p.acik.match(/^([A-Z0-9]+)\s*-/);
-          const fm = p.acik.match(/Fiyat\/Faiz:\s*([+-]?[\d,.]+)/);
-          const am = p.acik.match(/Adet:\s*([+-]?\s*[\d,.]+)/);
+          const hm = p.acik.match(/^([A-Z0-9]+)\s*-/), fm = p.acik.match(/Fiyat\/Faiz:\s*([+-]?[\d,.]+)/), am = p.acik.match(/Adet:\s*([+-]?\s*[\d,.]+)/);
           if (!hm || !fm || !am) continue;
-          const fiyat = Math.abs(parseEn(fm[1]));
-          const lot = Math.abs(parseEn(am[1]));
-          tx.push({
-            TARIH: dmyToIso(p.tarih),
-            ARACI_KURUM: "İş Bankası",
-            HISSE: cleanTicker(hm[1]),
-            ISLEM_TIPI: "HALKA ARZ",
-            LOT_SAYISI: Number.isInteger(lot) ? lot : Number(lot.toFixed(4)),
-            FIYAT: Number(fiyat.toFixed(4)),
-            TOPLAM_DEGER: Number((fiyat * lot).toFixed(2)),
-          });
+          const fiyat = Math.abs(parseEn(fm[1])), lot = Math.abs(parseEn(am[1]));
+          tx.push({ TARIH: dmyToIso(p.tarih), ARACI_KURUM: "İş Bankası", HISSE: cleanTicker(hm[1]), ISLEM_TIPI: "HALKA ARZ",
+            LOT_SAYISI: numLot(lot), FIYAT: Number(fiyat.toFixed(4)), TOPLAM_DEGER: Number((fiyat * lot).toFixed(2)) });
         } else if (p.kod === "MN") {
-          const fmCode = p.acik.match(/\d+-([A-Z0-9]+)-/);
-          const fm = p.acik.match(/Fiyat\/Faiz:\s*([+-]?[\d,.]+)/);
-          const am = p.acik.match(/Adt:\s*([+-]?\s*[\d,.]+)/);
+          const fmCode = p.acik.match(/\d+-([A-Z0-9]+)-/), fm = p.acik.match(/Fiyat\/Faiz:\s*([+-]?[\d,.]+)/), am = p.acik.match(/Adt:\s*([+-]?\s*[\d,.]+)/);
           if (!fmCode || !fm || !am) continue;
-          const fiyat = Math.abs(parseEn(fm[1]));
-          const lot = Math.abs(parseEn(am[1]));
-          tx.push({
-            TARIH: dmyToIso(p.tarih),
-            ARACI_KURUM: "İş Bankası",
-            HISSE: cleanTicker(fmCode[1]),
-            ISLEM_TIPI: p.acik.includes("ALIM") ? "FON ALIŞ" : "FON SATIŞ",
-            LOT_SAYISI: Number.isInteger(lot) ? lot : Number(lot.toFixed(4)),
-            FIYAT: Number(fiyat.toFixed(6)),
-            TOPLAM_DEGER: Number(p.tutar.toFixed(2)),
-          });
+          const fiyat = Math.abs(parseEn(fm[1])), lot = Math.abs(parseEn(am[1]));
+          tx.push({ TARIH: dmyToIso(p.tarih), ARACI_KURUM: "İş Bankası", HISSE: cleanTicker(fmCode[1]),
+            ISLEM_TIPI: p.acik.includes("ALIM") ? "FON ALIŞ" : "FON SATIŞ", LOT_SAYISI: numLot(lot), FIYAT: Number(fiyat.toFixed(6)), TOPLAM_DEGER: Number(p.tutar.toFixed(2)) });
         }
       }
       return tx;
@@ -2323,7 +1429,6 @@
       const upper = fullText.toUpperCase();
       const isOyak = upper.includes("OYAK YATIRIM") || /Ref\s*=\s*\S+\s+(HA|HS)\b/.test(fullText);
       const isIsbank = upper.includes("TÜRKİYE İŞ BANKASI") || upper.includes("İŞCEP") || /\d{2}\/\d{2}\/\d{4}-\d{2}:\d{2}:\d{2}/.test(fullText);
-
       if (isOyak && !isIsbank) return parseOyakPdfPages(pages);
       if (isIsbank && !isOyak) return parseIsbankPdfText(fullText);
       const oyakRows = parseOyakPdfPages(pages);
@@ -2332,13 +1437,10 @@
     }
 
     function parseGenericCsv(text) {
-      const clean = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").trim();
-      const lines = clean.split("\n").filter(l => l.trim());
+      const lines = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").trim().split("\n").filter(l => l.trim());
       if (lines.length < 2) return [];
       const sep = lines[0].includes(";") ? ";" : ",";
-      const headers = lines[0].split(sep).map(h =>
-        h.trim().toUpperCase().replace(/İ/g, "I").replace(/Ş/g, "S").replace(/Ğ/g, "G").replace(/Ü/g, "U").replace(/Ö/g, "O").replace(/Ç/g, "C").replace(/\s+/g, "_")
-      );
+      const headers = lines[0].split(sep).map(h => h.trim().toUpperCase().replace(/İ/g, "I").replace(/Ş/g, "S").replace(/Ğ/g, "G").replace(/Ü/g, "U").replace(/Ö/g, "O").replace(/Ç/g, "C").replace(/\s+/g, "_"));
       const idx = (name) => headers.indexOf(name);
       const tx = [];
       for (let i = 1; i < lines.length; i++) {
@@ -2348,74 +1450,61 @@
         const lot = parseFlexNum(cols[idx("LOT_SAYISI")]);
         const fiyat = parseFlexNum(cols[idx("FIYAT")]);
         const toplam = idx("TOPLAM_DEGER") >= 0 ? parseFlexNum(cols[idx("TOPLAM_DEGER")]) : Number((lot * fiyat).toFixed(2));
-        tx.push({
-          TARIH: tarih,
-          ARACI_KURUM: cols[idx("ARACI_KURUM")] || "Diğer",
-          HISSE: cleanTicker(cols[idx("HISSE")]),
-          ISLEM_TIPI: (cols[idx("ISLEM_TIPI")] || "ALIŞ").toUpperCase(),
-          LOT_SAYISI: lot,
-          FIYAT: fiyat,
-          TOPLAM_DEGER: Number(toplam.toFixed(2)),
-        });
+        tx.push({ TARIH: tarih, ARACI_KURUM: cols[idx("ARACI_KURUM")] || "Diğer", HISSE: cleanTicker(cols[idx("HISSE")]),
+          ISLEM_TIPI: (cols[idx("ISLEM_TIPI")] || "ALIŞ").toUpperCase(), LOT_SAYISI: lot, FIYAT: fiyat, TOPLAM_DEGER: Number(toplam.toFixed(2)) });
       }
       return tx;
     }
 
     // ==========================================
-    // TEK TIKLA OTOMATİK DOSYA YÜKLEME
+    // OTOMATİK DOSYA YÜKLEME (mükerrer korumalı)
     // ==========================================
     async function processAndUploadFiles(fileList) {
       const files = Array.from(fileList || []);
       if (!files.length) return;
-
-      if (!getToken()) {
-        pendingAction = () => processAndUploadFiles(files);
-        openTokenModal();
-        return;
-      }
+      if (!getToken()) { pendingAction = () => processAndUploadFiles(files); openTokenModal(); return; }
 
       document.getElementById("btnUploadFile").disabled = true;
       try {
         const prevMeta = await ghGetFile("veriler.json").catch(() => null);
         const prevSha = prevMeta ? prevMeta.sha : null;
-        let totalAdded = 0;
+        let totalAdded = 0, totalSkipped = 0;
 
         for (const file of files) {
           const ext = file.name.split(".").pop().toLowerCase();
           setProgress("loading", `Dosya okunuyor ve kişisel bilgiler temizleniyor: ${file.name}`);
-
           let rows = [];
           if (ext === "xls" || ext === "xlsx") rows = parseOyakWorkbook(await file.arrayBuffer());
           else if (ext === "pdf") rows = await parsePdfAuto(await file.arrayBuffer());
           else if (ext === "csv") rows = parseGenericCsv(await file.text());
           else throw new Error(`Desteklenmeyen dosya türü: ${file.name}`);
 
-          if (!rows.length) {
-            throw new Error(`${file.name} içinden işlem satırı bulunamadı. Dosya metin tabanlı PDF değilse (taranmış görsel ise) okunamaz.`);
-          }
+          if (!rows.length) throw new Error(`${file.name} içinden işlem satırı bulunamadı. Dosya metin tabanlı PDF değilse (taranmış görsel ise) okunamaz.`);
 
           const dates = rows.map(r => r.TARIH).sort();
-          const kurumSlug = rows[0].ARACI_KURUM.toLowerCase().includes("oyak")
-            ? "oyak"
-            : rows[0].ARACI_KURUM.toLowerCase().includes("iş") ? "isbank" : "veri";
-          const yilTag = dates[0].slice(0, 4) === dates[dates.length - 1].slice(0, 4)
-            ? dates[0].slice(0, 4)
-            : `${dates[0].slice(0, 4)}_${dates[dates.length - 1].slice(0, 4)}`;
-
+          const kurumSlug = rows[0].ARACI_KURUM.toLowerCase().includes("oyak") ? "oyak" : rows[0].ARACI_KURUM.toLowerCase().includes("iş") ? "isbank" : "veri";
+          const yilTag = dates[0].slice(0, 4) === dates[dates.length - 1].slice(0, 4) ? dates[0].slice(0, 4) : `${dates[0].slice(0, 4)}_${dates[dates.length - 1].slice(0, 4)}`;
           const targetPath = `veriler/${kurumSlug}_${yilTag}.csv`;
-          setProgress("loading", `GitHub'a yükleniyor: ${targetPath} (${rows.length} işlem)...`);
 
+          // Mükerrer koruması: başka bir dosyada zaten bulunan işlemleri atla
+          const digerler = allData.filter(r => r.kaynak !== targetPath);
+          const keyOf = (t, k, h, tip, lot, fiyat) => [t, k, h, tip, Number(lot).toFixed(4), Number(fiyat).toFixed(4)].join("|");
+          const mevcut = new Set(digerler.map(r => keyOf(r.tarih, r.araci_kurum, r.hisse, r.islem_tipi, r.lot_ham ?? r.lot, r.fiyat_ham ?? r.fiyat)));
+          const yeniRows = rows.filter(r => !mevcut.has(keyOf(r.TARIH, r.ARACI_KURUM, r.HISSE, r.ISLEM_TIPI, r.LOT_SAYISI, r.FIYAT)));
+          totalSkipped += rows.length - yeniRows.length;
+          if (!yeniRows.length) continue;
+
+          setProgress("loading", `GitHub'a yükleniyor: ${targetPath} (${yeniRows.length} işlem, ${rows.length - yeniRows.length} mükerrer atlandı)...`);
           const existing = await ghGetFile(targetPath);
-          await ghPutFile(
-            targetPath,
-            rowsToCsv(rows),
-            `Otomatik yükleme: ${targetPath} (${rows.length} işlem)`,
-            existing ? existing.sha : null
-          );
-          totalAdded += rows.length;
+          await ghPutFile(targetPath, rowsToCsv(yeniRows), `Otomatik yükleme: ${targetPath} (${yeniRows.length} işlem)`, existing ? existing.sha : null);
+          totalAdded += yeniRows.length;
         }
 
-        await waitForRatesAndRefresh(prevSha, `${totalAdded} işlem yüklendi!`);
+        if (totalAdded === 0) {
+          setProgress("done", `Yeni işlem yok: ${totalSkipped} işlem zaten kayıtlı, hiçbir şey yüklenmedi.`);
+        } else {
+          await waitForRatesAndRefresh(prevSha, `${totalAdded} işlem yüklendi${totalSkipped ? ` (${totalSkipped} mükerrer atlandı)` : ""}!`);
+        }
       } catch (err) {
         setProgress("err", `Hata: ${err.message}`);
       } finally {
@@ -2425,99 +1514,7 @@
     }
 
     // ==========================================
-    // TEKİL İŞLEM EKLE & SİL
-    // ==========================================
-    function calcAutoTotal() {
-      const lot = parseFloat(document.getElementById("inLot").value);
-      const fiyat = parseFloat(document.getElementById("inFiyat").value);
-      if (!isNaN(lot) && !isNaN(fiyat)) {
-        document.getElementById("inToplam").value = (lot * fiyat).toFixed(2);
-      }
-    }
-
-    async function saveSingleTrade() {
-      if (!getToken()) {
-        pendingAction = () => saveSingleTrade();
-        openTokenModal();
-        return;
-      }
-
-      const tarih = document.getElementById("inTarih").value;
-      let kurum = document.getElementById("inKurum").value;
-      if (kurum === "Diğer") kurum = document.getElementById("inCustomKurum").value.trim();
-      const hisse = cleanTicker(document.getElementById("inHisse").value);
-      const tip = document.getElementById("inTip").value;
-      const lot = parseFloat(document.getElementById("inLot").value);
-      const fiyat = parseFloat(document.getElementById("inFiyat").value);
-      let toplam = parseFloat(document.getElementById("inToplam").value);
-
-      if (!tarih || !kurum || !hisse || isNaN(lot) || lot <= 0 || isNaN(fiyat) || fiyat < 0) {
-        alert("Lütfen tüm alanları eksiksiz doldurun.");
-        return;
-      }
-      if (isNaN(toplam) || toplam <= 0) toplam = Number((lot * fiyat).toFixed(2));
-
-      document.getElementById("singleModal").classList.remove("open");
-      setProgress("loading", `${hisse} işlemi GitHub'a kaydediliyor...`);
-
-      try {
-        const prevMeta = await ghGetFile("veriler.json").catch(() => null);
-        const prevSha = prevMeta ? prevMeta.sha : null;
-
-        const path = "veriler/manuel_islemler.csv";
-        const existing = await ghGetFile(path);
-        let content = CSV_HEADER + "\n";
-        let sha = null;
-        if (existing) {
-          sha = existing.sha;
-          content = fromBase64Utf8(existing.content).replace(/\r\n/g, "\n");
-          if (!content.endsWith("\n")) content += "\n";
-        }
-        content += `${tarih},${kurum},${hisse},${tip},${lot},${fiyat},${toplam.toFixed(2)}\n`;
-        await ghPutFile(path, content, `Yeni işlem: ${tarih} ${hisse} ${tip}`, sha);
-
-        document.getElementById("inHisse").value = "";
-        document.getElementById("inLot").value = "";
-        document.getElementById("inFiyat").value = "";
-        document.getElementById("inToplam").value = "";
-
-        await waitForRatesAndRefresh(prevSha, `${hisse} işlemi eklendi!`);
-      } catch (err) {
-        setProgress("err", `Hata: ${err.message}`);
-      }
-    }
-
-    window.deleteSingleRow = async function (kaynak, satirNo, label) {
-      if (!kaynak || satirNo < 0) { alert("Kaynak satır bilgisi bulunamadı."); return; }
-      if (!getToken()) {
-        pendingAction = () => window.deleteSingleRow(kaynak, satirNo, label);
-        openTokenModal();
-        return;
-      }
-      if (!confirm(`"${label}" kaydını silmek istediğinize emin misiniz?`)) return;
-
-      setProgress("loading", `Kayıt siliniyor: ${label}...`);
-      try {
-        const prevMeta = await ghGetFile("veriler.json").catch(() => null);
-        const prevSha = prevMeta ? prevMeta.sha : null;
-
-        const fileObj = await ghGetFile(kaynak);
-        if (!fileObj) throw new Error("Dosya bulunamadı.");
-        const lines = fromBase64Utf8(fileObj.content).replace(/\r\n/g, "\n").split("\n").filter(l => l.trim() !== "");
-        const header = lines[0];
-        const dataLines = lines.slice(1);
-        if (satirNo >= dataLines.length) throw new Error("Satır sırası değişmiş, sayfayı yenileyin.");
-        dataLines.splice(satirNo, 1);
-        await ghPutFile(kaynak, [header, ...dataLines].join("\n") + "\n", `Silindi: ${label}`, fileObj.sha);
-
-        await waitForRatesAndRefresh(prevSha, `"${label}" silindi!`);
-      } catch (err) {
-        setProgress("err", `Silme hatası: ${err.message}`);
-      }
-    };
-
-    // ==========================================
-    // ETKİLEŞİMLER VE SEKME GEÇİŞİ
+    // ETKİLEŞİMLER
     // ==========================================
     function switchMainView(viewId) {
       activeView = viewId;
@@ -2525,10 +1522,7 @@
       document.querySelectorAll(".view-section").forEach(s => s.classList.toggle("active", s.id === viewId));
       renderActiveView();
     }
-
-    document.querySelectorAll(".nav-tab").forEach(btn => {
-      btn.addEventListener("click", () => switchMainView(btn.dataset.view));
-    });
+    document.querySelectorAll(".nav-tab").forEach(btn => btn.addEventListener("click", () => switchMainView(btn.dataset.view)));
 
     function openTokenModal() {
       document.getElementById("cfgToken").value = getToken();
@@ -2542,16 +1536,9 @@
       renderActiveView();
     });
 
-    document.getElementById("btnAuditOpen").addEventListener("click", () => {
-      renderAuditModal();
-      document.getElementById("auditModal").classList.add("open");
-    });
-    document.getElementById("btnCloseAudit").addEventListener("click", () => {
-      document.getElementById("auditModal").classList.remove("open");
-    });
-    document.getElementById("auditModal").addEventListener("click", (e) => {
-      if (e.target.id === "auditModal") document.getElementById("auditModal").classList.remove("open");
-    });
+    document.getElementById("btnAuditOpen").addEventListener("click", () => { renderAuditModal(); document.getElementById("auditModal").classList.add("open"); });
+    document.getElementById("btnCloseAudit").addEventListener("click", () => document.getElementById("auditModal").classList.remove("open"));
+    document.getElementById("auditModal").addEventListener("click", (e) => { if (e.target.id === "auditModal") e.target.classList.remove("open"); });
 
     document.querySelectorAll("[data-atab]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -2573,53 +1560,29 @@
     document.getElementById("btnAddSplit").addEventListener("click", addManualSplit);
 
     document.getElementById("btnUploadFile").addEventListener("click", () => {
-      if (!getToken()) {
-        pendingAction = () => document.getElementById("hiddenFileInput").click();
-        openTokenModal();
-        return;
-      }
+      if (!getToken()) { pendingAction = () => document.getElementById("hiddenFileInput").click(); openTokenModal(); return; }
       document.getElementById("hiddenFileInput").click();
     });
-
-    document.getElementById("hiddenFileInput").addEventListener("change", (e) => {
-      processAndUploadFiles(e.target.files);
-    });
+    document.getElementById("hiddenFileInput").addEventListener("change", (e) => processAndUploadFiles(e.target.files));
 
     document.getElementById("btnSingleOpen").addEventListener("click", () => {
-      if (!document.getElementById("inTarih").value) {
-        document.getElementById("inTarih").value = new Date().toISOString().slice(0, 10);
-      }
+      if (!document.getElementById("inTarih").value) document.getElementById("inTarih").value = new Date().toISOString().slice(0, 10);
       document.getElementById("singleModal").classList.add("open");
     });
-
-    document.getElementById("btnCloseSingle").addEventListener("click", () => {
-      document.getElementById("singleModal").classList.remove("open");
-    });
-    document.getElementById("singleModal").addEventListener("click", (e) => {
-      if (e.target.id === "singleModal") document.getElementById("singleModal").classList.remove("open");
-    });
+    document.getElementById("btnCloseSingle").addEventListener("click", () => document.getElementById("singleModal").classList.remove("open"));
+    document.getElementById("singleModal").addEventListener("click", (e) => { if (e.target.id === "singleModal") e.target.classList.remove("open"); });
 
     document.getElementById("btnToken").addEventListener("click", openTokenModal);
-    document.getElementById("btnCloseToken").addEventListener("click", () => {
-      pendingAction = null;
-      document.getElementById("tokenModal").classList.remove("open");
-    });
-
+    document.getElementById("btnCloseToken").addEventListener("click", () => { pendingAction = null; document.getElementById("tokenModal").classList.remove("open"); });
     document.getElementById("btnSaveToken").addEventListener("click", () => {
       const val = document.getElementById("cfgToken").value.trim();
       if (!val) { alert("Lütfen geçerli bir GitHub Token yapıştırın."); return; }
       localStorage.setItem("alsat_token", val);
       refreshKeyBtn();
       document.getElementById("tokenModal").classList.remove("open");
-      if (pendingAction) {
-        const fn = pendingAction;
-        pendingAction = null;
-        fn();
-      } else {
-        setProgress("done", "✔ GitHub bağlantısı kaydedildi.");
-      }
+      if (pendingAction) { const fn = pendingAction; pendingAction = null; fn(); }
+      else setProgress("done", "✔ GitHub bağlantısı kaydedildi.");
     });
-
     document.getElementById("btnClearToken").addEventListener("click", () => {
       if (!confirm("Kayıtlı GitHub Token silinsin mi?")) return;
       localStorage.removeItem("alsat_token");
@@ -2636,29 +1599,16 @@
     document.getElementById("btnSaveSingle").addEventListener("click", saveSingleTrade);
 
     let dragCounter = 0;
-    window.addEventListener("dragenter", (e) => {
-      e.preventDefault();
-      dragCounter++;
-      document.getElementById("dropOverlay").classList.add("show");
-    });
+    window.addEventListener("dragenter", (e) => { e.preventDefault(); dragCounter++; document.getElementById("dropOverlay").classList.add("show"); });
     window.addEventListener("dragover", (e) => e.preventDefault());
-    window.addEventListener("dragleave", () => {
-      dragCounter--;
-      if (dragCounter <= 0) {
-        dragCounter = 0;
-        document.getElementById("dropOverlay").classList.remove("show");
-      }
-    });
+    window.addEventListener("dragleave", () => { dragCounter--; if (dragCounter <= 0) { dragCounter = 0; document.getElementById("dropOverlay").classList.remove("show"); } });
     window.addEventListener("drop", (e) => {
       e.preventDefault();
       dragCounter = 0;
       document.getElementById("dropOverlay").classList.remove("show");
-      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
-        processAndUploadFiles(e.dataTransfer.files);
-      }
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) processAndUploadFiles(e.dataTransfer.files);
     });
 
-    // İşlem Geçmişi filtreleri
     ["fSearch", "fKurum", "fHisse", "fTip", "fYil"].forEach(id => {
       document.getElementById(id).addEventListener("input", renderLedger);
       document.getElementById(id).addEventListener("change", renderLedger);
@@ -2668,7 +1618,6 @@
       renderLedger();
     });
 
-    // Portföy Özeti filtreleri
     ["pSearch", "pKurum", "pTur", "pDurum"].forEach(id => {
       document.getElementById(id).addEventListener("input", renderPortfolio);
       document.getElementById(id).addEventListener("change", renderPortfolio);
@@ -2681,33 +1630,24 @@
       renderPortfolio();
     });
 
-    // İşlem Geçmişi sıralama
-    document.querySelectorAll("thead th[data-col]").forEach(th => {
-      th.addEventListener("click", () => {
-        const col = th.dataset.col;
-        if (sortCol === col) sortDir *= -1;
-        else { sortCol = col; sortDir = col === "tarih" ? -1 : 1; }
-        document.querySelectorAll("thead th[data-col]").forEach(x => {
-          x.textContent = x.textContent.replace(/ [▲▼]$/, "");
+    // Sıralama: ok işaretini ayrı tablo başlıkları için ayrı ayrı yönet
+    function bindSort(selector, attr, getState, setState, render, defaultDirFor) {
+      document.querySelectorAll(selector).forEach(th => {
+        th.addEventListener("click", () => {
+          const col = th.dataset[attr];
+          const st = getState();
+          let dir = st.dir;
+          if (st.col === col) dir *= -1; else dir = defaultDirFor(col);
+          setState(col, dir);
+          const scope = th.closest("thead");
+          scope.querySelectorAll("th").forEach(x => { x.textContent = x.textContent.replace(/ [▲▼]$/, ""); });
+          th.textContent += dir === -1 ? " ▼" : " ▲";
+          render();
         });
-        th.textContent += sortDir === -1 ? " ▼" : " ▲";
-        renderLedger();
       });
-    });
-
-    // Portföy Özeti sıralama
-    document.querySelectorAll("thead th[data-pcol]").forEach(th => {
-      th.addEventListener("click", () => {
-        const col = th.dataset.pcol;
-        if (pSortCol === col) pSortDir *= -1;
-        else { pSortCol = col; pSortDir = col === "hisse" ? 1 : -1; }
-        document.querySelectorAll("thead th[data-pcol]").forEach(x => {
-          x.textContent = x.textContent.replace(/ [▲▼]$/, "");
-        });
-        th.textContent += pSortDir === -1 ? " ▼" : " ▲";
-        renderPortfolio();
-      });
-    });
+    }
+    bindSort("thead th[data-col]", "col", () => ({ col: sortCol, dir: sortDir }), (c, d) => { sortCol = c; sortDir = d; }, renderLedger, c => c === "tarih" ? -1 : 1);
+    bindSort("thead th[data-pcol]", "pcol", () => ({ col: pSortCol, dir: pSortDir }), (c, d) => { pSortCol = c; pSortDir = d; }, renderPortfolio, c => c === "hisse" ? 1 : -1);
 
     refreshKeyBtn();
     loadData();
