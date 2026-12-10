@@ -38,6 +38,16 @@ RESMI_BAKIYE_VARSAYILAN = {
 }
 
 
+def is_ruchan(hisse: str, all_tickers: set) -> bool:
+    """5 harfli normal hisseleri (ISDMR, KLSER, DOFER vb.) korur; yalnızca gerçek rüçhan kuponlarını (HEKTSR vb.) ayırır."""
+    h = str(hisse).strip().upper()
+    if len(h) == 6 and h.endswith("R"):
+        return True
+    if len(h) >= 5 and h.endswith("R") and h[:-1] in all_tickers:
+        return True
+    return False
+
+
 def get_close_series(ticker: str, start_str: str, end_str: str) -> pd.Series:
     df = yf.download(
         ticker,
@@ -57,6 +67,56 @@ def get_close_series(ticker: str, start_str: str, end_str: str) -> pd.Series:
     close.index = pd.to_datetime(close.index).tz_localize(None).normalize()
     close = close[~close.index.duplicated(keep="last")].sort_index()
     return close
+
+
+def fetch_latest_stock_prices(tickers: list) -> dict:
+    """Aktif BIST hisselerinin en güncel kapanış fiyatlarını toplu olarak çeker."""
+    prices = {}
+    unique_tickers = sorted(set(t for t in tickers if t))
+    if not unique_tickers:
+        return prices
+
+    yf_symbols = [f"{t}.IS" for t in unique_tickers]
+    try:
+        df = yf.download(
+            yf_symbols,
+            period="10d",
+            auto_adjust=False,
+            progress=False,
+            group_by="ticker",
+        )
+        if df is not None and not df.empty:
+            if len(yf_symbols) == 1:
+                close = df["Close"].dropna()
+                if not close.empty:
+                    prices[unique_tickers[0]] = round(float(close.iloc[-1]), 4)
+            else:
+                for t in unique_tickers:
+                    sym = f"{t}.IS"
+                    try:
+                        if sym in df.columns.get_level_values(0):
+                            close = df[sym]["Close"].dropna()
+                            if not close.empty:
+                                prices[t] = round(float(close.iloc[-1]), 4)
+                    except Exception:
+                        continue
+    except Exception as exc:
+        print(f"Toplu fiyat indirme hatası: {exc}")
+
+    # Toplu indirmede boş kalanları tekil dene
+    for t in unique_tickers:
+        if t in prices:
+            continue
+        try:
+            hist = yf.Ticker(f"{t}.IS").history(period="10d", auto_adjust=False)
+            if hist is not None and not hist.empty:
+                close = hist["Close"].dropna()
+                if not close.empty:
+                    prices[t] = round(float(close.iloc[-1]), 4)
+        except Exception:
+            continue
+
+    return prices
 
 
 def parse_flexible_date(val) -> pd.Timestamp:
@@ -300,6 +360,9 @@ def main():
         cikti = {
             "son_guncelleme": datetime.now(timezone(timedelta(hours=3))).strftime("%d.%m.%Y %H:%M"),
             "toplam_islem": 0,
+            "guncel_dolar": 0,
+            "guncel_gr_altin": 0,
+            "guncel_fiyatlar": {},
             "dosyalar": [],
             "bolunmeler": [],
             "mutabakat": [],
@@ -337,6 +400,8 @@ def main():
         ascending=[False, True, True, True],
     ).reset_index(drop=True)
 
+    all_ticker_set = set(df["HISSE"].unique().tolist())
+
     # 1) Günlük USD/TRY ve Gram Altın (TL) serileri
     min_dt = df["TARIH_DT"].min() - timedelta(days=10)
     today_dt = pd.Timestamp.utcnow().tz_localize(None).normalize()
@@ -350,8 +415,13 @@ def main():
     ons_series = get_close_series("GC=F", start_str, end_str).reindex(full_idx).ffill().bfill()
     gram_altin_series = (ons_series * usd_series) / ONS_TO_GRAM
 
-    # 2) Bölünmeleri çek ve birleştir (yalnızca hisse senetleri, fonlar ve rüçhanlar hariç)
-    stock_mask = (~df["ISLEM_TIPI"].str.contains("FON", na=False)) & (~df["HISSE"].str.endswith("R"))
+    guncel_dolar = round(float(usd_series.iloc[-1]), 4)
+    guncel_gr_altin = round(float(gram_altin_series.iloc[-1]), 2)
+
+    # 2) Bölünmeleri çek ve birleştir (yalnızca hisse senetleri, fonlar ve gerçek rüçhanlar hariç)
+    stock_mask = (~df["ISLEM_TIPI"].str.contains("FON", na=False)) & (
+        ~df["HISSE"].apply(lambda h: is_ruchan(h, all_ticker_set))
+    )
     stock_tickers = sorted(df.loc[stock_mask, "HISSE"].unique().tolist())
 
     manual_splits = load_manual_splits()
@@ -375,7 +445,7 @@ def main():
         toplam_tl = round(float(row["TOPLAM_NUM"]), 2)
 
         mult = 1.0
-        if ("FON" not in tip) and (not hisse.endswith("R")) and (hisse in splits_by_ticker):
+        if ("FON" not in tip) and (not is_ruchan(hisse, all_ticker_set)) and (hisse in splits_by_ticker):
             for s_dt, s_ratio in splits_by_ticker[hisse]:
                 day_diff = (s_dt - dt).days
                 if day_diff > 3:
@@ -420,7 +490,7 @@ def main():
             "satir_no": int(row["SATIR_NO"]),
         })
 
-    # 3) Kurum + Hisse bazlı Mutabakat (Kontrol) Tablosu
+    # 3) Kurum + Hisse bazlı Mutabakat (Kontrol) Tablosu ve aktif hisse listesi
     resmi_map = load_manual_mutabakat()
     df_k = pd.DataFrame(kayitlar)
     df_k["SIGN"] = df_k["islem_tipi"].apply(lambda x: -1.0 if "SATIŞ" in x else 1.0)
@@ -428,13 +498,18 @@ def main():
     df_k["ADJ_NET"] = df_k["lot"] * df_k["SIGN"]
 
     mutabakat = []
+    aktif_hisseler = set()
     tutan = farkli = negatif = bekleyen = 0
 
     for (kurum, hisse), g in df_k.groupby(["araci_kurum", "hisse"]):
         is_fon = g["islem_tipi"].str.contains("FON").any()
+        ruchan = is_ruchan(hisse, all_ticker_set)
         ham_net = round(float(g["HAM_NET"].sum()), 4)
         adj_net = round(float(g["ADJ_NET"].sum()), 4)
         resmi = resmi_map.get((kurum, hisse), None)
+
+        if not is_fon and not ruchan and adj_net > 0.01:
+            aktif_hisseler.add(hisse)
 
         if abs(adj_net) < 0.005 and resmi is None:
             continue
@@ -460,7 +535,7 @@ def main():
         mutabakat.append({
             "araci_kurum": kurum,
             "hisse": hisse,
-            "tur": "FON" if is_fon else ("RÜÇHAN" if hisse.endswith("R") else "HİSSE"),
+            "tur": "FON" if is_fon else ("RÜÇHAN" if ruchan else "HİSSE"),
             "ham_net_lot": clean_num(ham_net, 3),
             "duzeltilmis_net_lot": clean_num(adj_net, 3),
             "resmi_bakiye": clean_num(resmi, 3) if resmi is not None else None,
@@ -471,6 +546,9 @@ def main():
 
     durum_sira = {"NEGATIF": 0, "FARK_VAR": 1, "BEKLIYOR": 2, "TUTUYOR": 3}
     mutabakat.sort(key=lambda x: (durum_sira.get(x["durum"], 9), x["araci_kurum"], x["hisse"]))
+
+    # 4) Aktif hisselerin güncel kapanış fiyatlarını çek
+    guncel_fiyatlar = fetch_latest_stock_prices(list(aktif_hisseler))
 
     dosya_ozet = (
         df.groupby("KAYNAK")
@@ -487,6 +565,9 @@ def main():
     cikti = {
         "son_guncelleme": tr_now,
         "toplam_islem": len(kayitlar),
+        "guncel_dolar": guncel_dolar,
+        "guncel_gr_altin": guncel_gr_altin,
+        "guncel_fiyatlar": guncel_fiyatlar,
         "dosyalar": dosya_ozet,
         "bolunmeler": bolunmeler,
         "mutabakat": mutabakat,
@@ -505,7 +586,7 @@ def main():
         json.dump(cikti, f, ensure_ascii=False, separators=(",", ":"))
 
     print(
-        f"Başarılı: {len(kayitlar)} işlem, {len(bolunmeler)} bölünme | "
+        f"Başarılı: {len(kayitlar)} işlem, {len(bolunmeler)} bölünme, {len(guncel_fiyatlar)} güncel fiyat | "
         f"Mutabakat: {tutan} tutan, {farkli} fark, {negatif} negatif, {bekleyen} bekleyen."
     )
 
