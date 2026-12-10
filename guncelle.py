@@ -18,6 +18,22 @@ ISY_URL = (
 
 KOD_ESLEME = {"ENRYA": "ENERY"}
 
+# ==========================================
+# MALİYET KURALLARI (İş Yatırım "Ortalama Maliyet" ile birebir uyum)
+# ==========================================
+# İş Yatırım ekranındaki Ortalama Maliyet şöyle hesaplanır:
+#   (Σ lot × fiyat  [komisyon ve BSMV HARİÇ])  −  (Σ alınan net temettü)   ÷   güncel lot
+# Satışlar maliyeti ortalama maliyet üzerinden düşürür, bedelsizler lotu artırır (maliyeti değil).
+# Aşağıdaki kurumlarda alış maliyeti komisyonsuz hesaplanır. Komisyonlu maliyet istersen kurumu listeden çıkar.
+KOMISYONSUZ_MALIYET_KURUMLARI = {"İş Bankası"}
+
+# Alınan temettü, maliyetten düşülür. İş Yatırım'ın kendi ekranı bu temettüyü maliyete yansıtmadığı için
+# ekran değeriyle birebir tutması adına burada hariç tutulur (temettü yine de "Temettü geliri" olarak görünür).
+# Biçim: (HİSSE, "YYYY-MM-DD")
+TEMETTU_MALIYETE_ETKISIZ = {("TUPRS", "2023-10-03")}
+
+MALIYET_TOLERANS_YUZDE = 0.25  # hesaplanan ve resmi ortalama maliyet arasındaki kabul edilen fark (%)
+
 RESMI_BOLUNMELER_VARSAYILAN = [
     {"hisse": "INDES", "tarih": "2023-11-30", "oran": 3.3482105263, "kaynak": "Resmi Ekstre"},
     {"hisse": "AKSA", "tarih": "2024-07-24", "oran": 12.0, "kaynak": "Resmi Ekstre"},
@@ -39,6 +55,20 @@ RESMI_BAKIYE_VARSAYILAN = {
     ("İş Bankası", "TRGYO"): 6.0,
     ("İş Bankası", "TTRAK"): 98.0,
     ("İş Bankası", "TUPRS"): 586.0,
+}
+
+# İş Yatırım mobil ekranındaki "Ortalama Maliyet" değerleri (02.12.2026 akşamı)
+RESMI_ORT_MALIYET_TARIHI = "2026-12-02"
+RESMI_ORT_MALIYET_VARSAYILAN = {
+    ("İş Bankası", "AKSA"): 8.227221,
+    ("İş Bankası", "ANHYT"): 105.78091,
+    ("İş Bankası", "CLEBI"): 1905.768889,
+    ("İş Bankası", "DOAS"): 194.694128,
+    ("İş Bankası", "ENJSA"): 70.705033,
+    ("İş Bankası", "ISMEN"): 30.963843,
+    ("İş Bankası", "TRGYO"): 96.95,
+    ("İş Bankası", "TTRAK"): 688.261122,
+    ("İş Bankası", "TUPRS"): 128.549274,
 }
 
 
@@ -216,31 +246,109 @@ def load_manual_splits() -> list:
     return out
 
 
-def load_manual_mutabakat() -> dict:
-    res = dict(RESMI_BAKIYE_VARSAYILAN)
+def load_manual_mutabakat():
+    """Dönüş: (lot bakiyeleri, ortalama maliyetler). mutabakat.csv sütunları:
+    ARACI_KURUM, HISSE, RESMI_BAKIYE, RESMI_ORT_MALIYET (son sütun eski dosyalarda olmayabilir).
+    Bir hücre boş bırakılırsa varsayılan değer silinir."""
+    bakiye = dict(RESMI_BAKIYE_VARSAYILAN)
+    maliyet = dict(RESMI_ORT_MALIYET_VARSAYILAN)
     path = os.path.join("veriler", "mutabakat.csv")
     if not os.path.exists(path):
-        return res
+        return bakiye, maliyet
     try:
         df = pd.read_csv(path, encoding="utf-8-sig")
     except Exception:
-        return res
+        return bakiye, maliyet
     if df.empty:
-        return res
+        return bakiye, maliyet
+
+    has_bakiye = "RESMI_BAKIYE" in df.columns
+    has_maliyet = "RESMI_ORT_MALIYET" in df.columns
 
     for _, r in df.iterrows():
         try:
             kurum = str(r["ARACI_KURUM"]).strip()
             hisse = str(r["HISSE"]).strip().upper()
             hisse = KOD_ESLEME.get(hisse, hisse)
-            val = r["RESMI_BAKIYE"]
-            if pd.isna(val) or str(val).strip() == "":
-                res.pop((kurum, hisse), None)
-            else:
-                res[(kurum, hisse)] = float(parse_flexible_num(val))
         except Exception:
             continue
-    return res
+
+        if has_bakiye:
+            try:
+                val = r["RESMI_BAKIYE"]
+                if pd.isna(val) or str(val).strip() == "":
+                    bakiye.pop((kurum, hisse), None)
+                else:
+                    bakiye[(kurum, hisse)] = float(parse_flexible_num(val))
+            except Exception:
+                pass
+
+        if has_maliyet:
+            try:
+                val = r["RESMI_ORT_MALIYET"]
+                if pd.isna(val) or str(val).strip() == "":
+                    maliyet.pop((kurum, hisse), None)
+                else:
+                    maliyet[(kurum, hisse)] = float(parse_flexible_num(val))
+            except Exception:
+                pass
+    return bakiye, maliyet
+
+
+# ==========================================
+# MALİYET HESABI
+# ==========================================
+def maliyet_bazi(kurum: str, tip: str, lot_ham: float, fiyat_ham: float, toplam_tl: float) -> float:
+    """Bir kaydın pozisyon maliyetine eklenen tutarı.
+    İş Yatırım'da alış maliyeti = lot × fiyat (komisyon + BSMV hariç). Diğer durumlarda toplam tutar."""
+    if tip == "TEMETTÜ":
+        return toplam_tl
+    if kurum in KOMISYONSUZ_MALIYET_KURUMLARI and tip == "ALIŞ" and lot_ham > 0 and fiyat_ham > 0:
+        return round(lot_ham * fiyat_ham, 2)
+    return toplam_tl
+
+
+def hesapla_pozisyon_maliyeti(rows: list):
+    """Tek bir kurum+hisse için kronolojik ortalama maliyet.
+    Dönüş: (kalan lot, toplam maliyet TL, maliyetten düşülen temettü, maliyete etkisiz temettü geliri)
+    Kurallar index.html içindeki computePortfolioRows ile aynıdır."""
+    def sira(r):
+        tip = str(r["islem_tipi"])
+        rank = 2 if "SATIŞ" in tip else (1 if tip == "TEMETTÜ" else 0)
+        return (str(r["tarih"]), rank)
+
+    lot = 0.0
+    maliyet = 0.0
+    temettu_dusen = 0.0
+    temettu_gelir = 0.0
+    for r in sorted(rows, key=sira):
+        tip = str(r["islem_tipi"])
+        tl = float(r.get("toplam_deger") or 0)
+        if tip == "TEMETTÜ":
+            etkili = int(r.get("maliyete_etki", 1)) == 1
+            if etkili and lot > 0.005 and maliyet > 0:
+                dus = min(tl, maliyet)
+                maliyet -= dus
+                temettu_dusen += dus
+                temettu_gelir += tl - dus
+            else:
+                temettu_gelir += tl
+            continue
+
+        l = float(r["lot"])
+        if "SATIŞ" in tip:
+            if lot > 0:
+                dus_lot = min(l, lot)
+                maliyet -= maliyet * (dus_lot / lot)
+            lot -= l
+            if abs(lot) < 0.005:
+                lot = 0.0
+                maliyet = 0.0
+        else:
+            lot += l
+            m = r.get("maliyet_tutari")
+            maliyet += float(m) if m is not None and not pd.isna(m) else tl
+    return lot, maliyet, temettu_dusen, temettu_gelir
 
 
 # ==========================================
@@ -453,11 +561,13 @@ def main():
     if df.empty:
         cikti = {
             "son_guncelleme": datetime.now(timezone(timedelta(hours=3))).strftime("%d.%m.%Y %H:%M"),
-            "toplam_islem": 0, "guncel_dolar": 0, "guncel_gr_altin": 0,
+            "toplam_islem": 0, "temettu_sayisi": 0, "guncel_dolar": 0, "guncel_gr_altin": 0,
             "guncel_fiyatlar": {}, "dosyalar": [], "bolunmeler": [], "mutabakat": [],
             "bolunme_uyarilari": [], "resmi_bakiye_tarihi": RESMI_BAKIYE_TARIHI,
+            "resmi_ort_maliyet_tarihi": RESMI_ORT_MALIYET_TARIHI,
             "kontrol_ozet": {"toplam_pozisyon": 0, "tutan": 0, "farkli": 0, "negatif": 0,
-                             "bekleyen": 0, "tutar_hatasi": 0},
+                             "bekleyen": 0, "tutar_hatasi": 0,
+                             "maliyet_tutan": 0, "maliyet_farkli": 0, "maliyet_bekleyen": 0},
             "islemler": [],
         }
         with open("veriler.json", "w", encoding="utf-8") as f:
@@ -526,12 +636,14 @@ def main():
         dt = row["TARIH_DT"]
         hisse = row["HISSE"]
         tip = row["ISLEM_TIPI"]
+        kurum = row["ARACI_KURUM"]
         lot_ham = float(row["LOT_NUM"])
         fiyat_ham = float(row["FIYAT_NUM"])
         toplam_tl = round(float(row["TOPLAM_NUM"]), 2)
+        temettu_mu = (tip == "TEMETTÜ")
 
         mult = 1.0
-        if ("FON" not in tip) and (not is_ruchan(hisse, all_ticker_set)) and (hisse in splits_by_ticker):
+        if (not temettu_mu) and ("FON" not in tip) and (not is_ruchan(hisse, all_ticker_set)) and (hisse in splits_by_ticker):
             for s_dt, s_ratio in splits_by_ticker[hisse]:
                 day_diff = (s_dt - dt).days
                 if day_diff > 3:
@@ -554,9 +666,14 @@ def main():
         dolar_tl = round(float(usd_series.loc[dt]), 4)
         gr_altin_tl = round(float(gram_altin_series.loc[dt]), 2)
 
+        # Pozisyon maliyetine giren tutar (İş Yatırım: komisyonsuz) ve TL/USD/altın karşılıkları
+        maliyet_tutari = round(float(maliyet_bazi(kurum, tip, lot_ham, fiyat_ham, toplam_tl)), 2)
+        komisyon = round(max(toplam_tl - maliyet_tutari, 0.0), 2) if tip == "ALIŞ" else 0.0
+        maliyete_etki = 0 if (temettu_mu and (hisse, row["TARIH_ISO"]) in TEMETTU_MALIYETE_ETKISIZ) else 1
+
         kayitlar.append({
             "tarih": row["TARIH_ISO"],
-            "araci_kurum": row["ARACI_KURUM"],
+            "araci_kurum": kurum,
             "hisse": hisse,
             "islem_tipi": tip,
             "lot": clean_num(lot_adj, 4),
@@ -565,16 +682,21 @@ def main():
             "fiyat_ham": round(fiyat_ham, 4),
             "bolunme_carpani": round(mult, 6),
             "toplam_deger": toplam_tl,
+            "maliyet_tutari": maliyet_tutari,
+            "komisyon": komisyon,
+            "maliyete_etki": maliyete_etki,
             "dolar_tl": dolar_tl,
             "gr_altin_tl": gr_altin_tl,
             "dolar_karsiligi": round(toplam_tl / dolar_tl, 2) if dolar_tl > 0 else 0,
             "gr_altin_karsiligi": round(toplam_tl / gr_altin_tl, 4) if gr_altin_tl > 0 else 0,
+            "maliyet_dolar": round(maliyet_tutari / dolar_tl, 2) if dolar_tl > 0 else 0,
+            "maliyet_gr_altin": round(maliyet_tutari / gr_altin_tl, 4) if gr_altin_tl > 0 else 0,
             "kaynak": str(row["KAYNAK"]),
             "satir_no": int(row["SATIR_NO"]),
         })
 
-    # Kurum + Hisse bazlı mutabakat
-    resmi_map = load_manual_mutabakat()
+    # Kurum + Hisse bazlı mutabakat (lot + ortalama maliyet)
+    resmi_map, resmi_maliyet_map = load_manual_mutabakat()
     df_k = pd.DataFrame(kayitlar)
     df_k["SIGN"] = df_k["islem_tipi"].apply(lambda x: -1.0 if "SATIŞ" in x else 1.0)
     df_k["HAM_NET"] = df_k["lot_ham"] * df_k["SIGN"]
@@ -583,6 +705,7 @@ def main():
     mutabakat = []
     aktif_hisseler = set()
     tutan = farkli = negatif = bekleyen = 0
+    mal_tutan = mal_farkli = mal_bekleyen = 0
 
     for (kurum, hisse), g in df_k.groupby(["araci_kurum", "hisse"]):
         is_fon = g["islem_tipi"].str.contains("FON").any()
@@ -590,6 +713,7 @@ def main():
         ham_net = round(float(g["HAM_NET"].sum()), 4)
         adj_net = round(float(g["ADJ_NET"].sum()), 4)
         resmi = resmi_map.get((kurum, hisse), None)
+        resmi_mal = resmi_maliyet_map.get((kurum, hisse), None)
 
         if not is_fon and not ruchan and adj_net > 0.01:
             aktif_hisseler.add(hisse)
@@ -615,6 +739,30 @@ def main():
             durum = "BEKLIYOR"
             bekleyen += 1
 
+        # Ortalama maliyet mutabakatı (yalnızca eldeki hisse pozisyonları)
+        ort_maliyet = None
+        mal_fark = None
+        mal_yuzde = None
+        mal_durum = None
+        temettu_dusen = 0.0
+        temettu_gelir = 0.0
+        if (not is_fon) and (not ruchan) and adj_net > 0.01:
+            lot_son, mal_toplam, temettu_dusen, temettu_gelir = hesapla_pozisyon_maliyeti(g.to_dict("records"))
+            if lot_son > 0.005:
+                ort_maliyet = mal_toplam / lot_son
+                if resmi_mal is not None and resmi_mal > 0:
+                    mal_fark = ort_maliyet - resmi_mal
+                    mal_yuzde = mal_fark / resmi_mal * 100.0
+                    if abs(mal_yuzde) <= MALIYET_TOLERANS_YUZDE:
+                        mal_durum = "TUTUYOR"
+                        mal_tutan += 1
+                    else:
+                        mal_durum = "FARK_VAR"
+                        mal_farkli += 1
+                else:
+                    mal_durum = "BEKLIYOR"
+                    mal_bekleyen += 1
+
         mutabakat.append({
             "araci_kurum": kurum,
             "hisse": hisse,
@@ -625,6 +773,13 @@ def main():
             "fark": clean_num(fark, 3) if fark is not None else None,
             "durum": durum,
             "bolunme_sayisi": len(splits_by_ticker.get(hisse, [])),
+            "ort_maliyet": clean_num(ort_maliyet, 6) if ort_maliyet is not None else None,
+            "resmi_ort_maliyet": clean_num(resmi_mal, 6) if resmi_mal is not None else None,
+            "maliyet_fark": clean_num(mal_fark, 6) if mal_fark is not None else None,
+            "maliyet_fark_yuzde": round(mal_yuzde, 4) if mal_yuzde is not None else None,
+            "maliyet_durum": mal_durum,
+            "temettu_dusen": round(temettu_dusen, 2),
+            "temettu_gelir": round(temettu_gelir, 2),
         })
 
     durum_sira = {"NEGATIF": 0, "FARK_VAR": 1, "BEKLIYOR": 2, "TUTUYOR": 3}
@@ -639,10 +794,12 @@ def main():
         .to_dict(orient="records")
     )
 
+    temettu_sayisi = sum(1 for k in kayitlar if k["islem_tipi"] == "TEMETTÜ")
     tr_now = datetime.now(timezone(timedelta(hours=3))).strftime("%d.%m.%Y %H:%M")
     cikti = {
         "son_guncelleme": tr_now,
-        "toplam_islem": len(kayitlar),
+        "toplam_islem": len(kayitlar) - temettu_sayisi,
+        "temettu_sayisi": temettu_sayisi,
         "guncel_dolar": guncel_dolar,
         "guncel_gr_altin": guncel_gr_altin,
         "guncel_fiyatlar": guncel_fiyatlar,
@@ -650,6 +807,7 @@ def main():
         "bolunmeler": bolunmeler,
         "bolunme_uyarilari": uyarilar,
         "resmi_bakiye_tarihi": RESMI_BAKIYE_TARIHI,
+        "resmi_ort_maliyet_tarihi": RESMI_ORT_MALIYET_TARIHI,
         "mutabakat": mutabakat,
         "kontrol_ozet": {
             "toplam_pozisyon": len(mutabakat),
@@ -657,8 +815,11 @@ def main():
             "farkli": farkli,
             "negatif": negatif,
             "bekleyen": bekleyen,
-            # Eski sahte "matematik" sayacı yerine: kaynaklar arası bölünme çelişkisi sayısı
+            # Kaynaklar arası bölünme çelişkisi sayısı
             "tutar_hatasi": len(uyarilar),
+            "maliyet_tutan": mal_tutan,
+            "maliyet_farkli": mal_farkli,
+            "maliyet_bekleyen": mal_bekleyen,
         },
         "islemler": kayitlar,
     }
@@ -669,9 +830,10 @@ def main():
     for u in uyarilar:
         print("BÖLÜNME UYARISI:", u)
     print(
-        f"Başarılı: {len(kayitlar)} işlem, {len(bolunmeler)} bölünme "
+        f"Başarılı: {len(kayitlar) - temettu_sayisi} işlem + {temettu_sayisi} temettü, {len(bolunmeler)} bölünme "
         f"(İş Yatırım: {len(isy_ok)} hisse), {len(guncel_fiyatlar)} güncel fiyat | "
-        f"Mutabakat: {tutan} tutan, {farkli} fark, {negatif} negatif, {bekleyen} bekleyen."
+        f"Lot mutabakatı: {tutan} tutan, {farkli} fark, {negatif} negatif, {bekleyen} bekleyen | "
+        f"Maliyet mutabakatı: {mal_tutan} tutan, {mal_farkli} fark, {mal_bekleyen} bekleyen."
     )
 
 
