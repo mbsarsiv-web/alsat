@@ -7,6 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
     :root {
       --bg: #0b1120;
@@ -44,7 +46,7 @@
       flex-direction: column;
       height: 100dvh;
       padding: 10px 14px;
-      gap: 10px;
+      gap: 8px;
     }
 
     .topbar {
@@ -60,8 +62,15 @@
       flex-shrink: 0;
     }
 
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
     .brand h1 {
-      font-size: 17px;
+      font-size: 16px;
       font-weight: 800;
       letter-spacing: 0.2px;
     }
@@ -70,14 +79,79 @@
       color: var(--muted);
       font-size: 11px;
       font-weight: 600;
+      display: block;
     }
+
+    .top-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 13px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: 0.15s;
+    }
+
+    .btn:hover { background: #2c3c56; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-upload { background: #16a34a; border-color: #16a34a; color: #fff; }
+    .btn-upload:hover { background: #15803d; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #2563eb; }
+    .btn-danger { background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
+    .btn-danger:hover { background: var(--sell); color: #fff; }
+    .btn-sm { padding: 4px 8px; font-size: 11px; }
+    .btn-key { padding: 9px 10px; font-size: 14px; }
+    .btn-key.ok { border-color: rgba(34, 197, 94, 0.55); color: var(--buy); }
+    .btn-key.missing { border-color: rgba(245, 158, 11, 0.65); color: var(--fund); }
+
+    /* Canlı Durum Çubuğu */
+    .progress-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(59, 130, 246, 0.16);
+      border: 1px solid rgba(59, 130, 246, 0.5);
+      color: #e0f2fe;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .progress-bar.show { display: flex; }
+    .progress-bar.done { background: rgba(34, 197, 94, 0.16); border-color: rgba(34, 197, 94, 0.5); color: #dcfce7; }
+    .progress-bar.err { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.5); color: #fee2e2; }
+
+    .spinner {
+      width: 15px;
+      height: 15px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
 
     .kpis {
       display: grid;
-      grid-template-columns: repeat(4, minmax(120px, 1fr));
+      grid-template-columns: repeat(4, minmax(115px, 1fr));
       gap: 8px;
       flex: 1;
-      max-width: 760px;
+      max-width: 680px;
     }
 
     .kpi {
@@ -95,7 +169,7 @@
     }
 
     .kpi-val {
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 800;
       margin-top: 2px;
       font-variant-numeric: tabular-nums;
@@ -114,7 +188,7 @@
       flex-shrink: 0;
     }
 
-    .filters input, .filters select, .filters button {
+    .filters input, .filters select {
       background: var(--panel);
       color: var(--text);
       border: 1px solid var(--border);
@@ -125,20 +199,7 @@
       outline: none;
     }
 
-    .filters input:focus, .filters select:focus {
-      border-color: var(--accent);
-    }
-
-    .filters button {
-      background: var(--panel-2);
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .filters button:hover {
-      background: var(--accent);
-      border-color: var(--accent);
-    }
+    .filters input:focus, .filters select:focus { border-color: var(--accent); }
 
     .table-wrap {
       flex: 1;
@@ -173,10 +234,7 @@
       text-align: left;
     }
 
-    thead th.num, tbody td.num {
-      text-align: right;
-    }
-
+    thead th.num, tbody td.num { text-align: right; }
     thead th:hover { color: #ffffff; }
 
     tbody tr {
@@ -209,6 +267,7 @@
 
     .kurum-is { color: #60a5fa; }
     .kurum-oyak { color: #c084fc; }
+    .kurum-diger { color: #38bdf8; }
     .hisse-kod { font-weight: 800; color: #ffffff; }
     .usd-col { color: var(--usd); font-weight: 700; }
     .gold-col { color: var(--gold); font-weight: 700; }
@@ -227,21 +286,139 @@
       font-weight: 600;
     }
 
-    @media (max-width: 900px) {
+    /* Sürükle-Bırak Ekranı */
+    .drop-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(11, 17, 32, 0.88);
+      border: 3px dashed #22c55e;
+      z-index: 300;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .drop-overlay.show { display: flex; }
+    .drop-overlay h2 { font-size: 22px; color: #4ade80; }
+    .drop-overlay p { color: #cbd5e1; font-weight: 600; }
+
+    /* Kompakt Modallar */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 150;
+      padding: 14px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 520px;
+      overflow: hidden;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: #162033;
+    }
+
+    .modal-head h2 { font-size: 15px; font-weight: 800; }
+
+    .modal-body {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .field input, .field select {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .field input:focus, .field select:focus { border-color: var(--accent); }
+
+    .hint {
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.5;
+      background: rgba(59, 130, 246, 0.12);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    @media (max-width: 960px) {
       .kpis { grid-template-columns: repeat(2, 1fr); }
       .filters { grid-template-columns: repeat(2, 1fr); }
-      .app { padding: 8px; gap: 8px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .app { padding: 8px; gap: 6px; }
       tbody td, thead th { padding: 7px 6px; font-size: 12px; }
     }
   </style>
 </head>
 <body>
+  <input type="file" id="hiddenFileInput" accept=".xls,.xlsx,.pdf,.csv" multiple style="display:none;" />
+
+  <div class="drop-overlay" id="dropOverlay">
+    <h2>📂 Dosyayı Buraya Bırak</h2>
+    <p>Oyak (.xls/.xlsx), İş Bankası (.pdf) veya .csv — otomatik temizlenip yüklenecek</p>
+  </div>
+
   <div class="app">
     <header class="topbar">
-      <div class="brand">
-        <h1>AL-SAT İŞLEM & KUR TAKİP</h1>
-        <small id="metaInfo">Veriler yükleniyor...</small>
+      <div class="brand-row">
+        <div class="brand">
+          <h1>AL-SAT İŞLEM & KUR TAKİP</h1>
+          <small id="metaInfo">Veriler yükleniyor...</small>
+        </div>
+        <div class="top-actions">
+          <button class="btn btn-upload" id="btnUploadFile" type="button">📂 Dosya Yükle</button>
+          <button class="btn btn-primary" id="btnSingleOpen" type="button">+ Tek İşlem</button>
+          <button class="btn btn-key missing" id="btnToken" type="button" title="GitHub Bağlantı Anahtarı">🔑</button>
+        </div>
       </div>
+
       <div class="kpis">
         <div class="kpi">
           <div class="kpi-label">Görünen İşlem</div>
@@ -266,13 +443,20 @@
       </div>
     </header>
 
+    <div class="progress-bar" id="progressBar">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div class="spinner" id="progressSpin"></div>
+        <span id="progressText">İşlem yapılıyor...</span>
+      </div>
+    </div>
+
     <section class="filters">
-      <input type="text" id="fSearch" placeholder="Hisse veya tarih ara (ör. FROTO)..." />
+      <input type="text" id="fSearch" placeholder="Hisse veya tarih ara (ör. FROTO, 2025, 2027)..." />
       <select id="fKurum"><option value="">Tüm Kurumlar</option></select>
       <select id="fHisse"><option value="">Tüm Hisseler</option></select>
       <select id="fTip"><option value="">Tüm İşlemler</option></select>
       <select id="fYil"><option value="">Tüm Yıllar</option></select>
-      <button id="btnReset" type="button">Sıfırla</button>
+      <button class="btn" id="btnReset" type="button">Sıfırla</button>
     </section>
 
     <div class="table-wrap">
@@ -288,25 +472,261 @@
             <th data-col="toplam_deger" class="num">TOPLAM DEĞER (TL)</th>
             <th data-col="dolar_tl" class="num">DOLAR (TL)</th>
             <th data-col="gr_altin_tl" class="num">GR ALTIN (TL)</th>
+            <th style="text-align:center;cursor:default;">SİL</th>
           </tr>
         </thead>
         <tbody id="tbody">
-          <tr><td colspan="9" class="status">Veriler yükleniyor...</td></tr>
+          <tr><td colspan="10" class="status">Veriler yükleniyor...</td></tr>
         </tbody>
       </table>
     </div>
   </div>
 
+  <!-- TEKİL İŞLEM MODALI -->
+  <div class="modal-backdrop" id="singleModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>+ Yeni Tekil İşlem Ekle</h2>
+        <button class="btn btn-sm" id="btnCloseSingle" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="field">
+            <label>Tarih</label>
+            <input type="date" id="inTarih" />
+          </div>
+          <div class="field">
+            <label>Aracı Kurum</label>
+            <select id="inKurum">
+              <option value="İş Bankası">İş Bankası</option>
+              <option value="Oyak Yatırım">Oyak Yatırım</option>
+              <option value="Diğer">Diğer</option>
+            </select>
+          </div>
+          <div class="field" id="wrapCustomKurum" style="display:none;grid-column:1/-1;">
+            <label>Kurum Adı</label>
+            <input type="text" id="inCustomKurum" placeholder="Ör. Garanti Yatırım" />
+          </div>
+          <div class="field">
+            <label>Hisse / Fon Kodu</label>
+            <input type="text" id="inHisse" placeholder="Ör. FROTO" style="text-transform:uppercase;" />
+          </div>
+          <div class="field">
+            <label>İşlem Tipi</label>
+            <select id="inTip">
+              <option value="ALIŞ">ALIŞ</option>
+              <option value="SATIŞ">SATIŞ</option>
+              <option value="HALKA ARZ">HALKA ARZ</option>
+              <option value="FON ALIŞ">FON ALIŞ</option>
+              <option value="FON SATIŞ">FON SATIŞ</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Lot Sayısı</label>
+            <input type="number" id="inLot" step="any" min="0" placeholder="10" />
+          </div>
+          <div class="field">
+            <label>Birim Fiyat (TL)</label>
+            <input type="number" id="inFiyat" step="any" min="0" placeholder="95.50" />
+          </div>
+          <div class="field" style="grid-column:1/-1;">
+            <label>Toplam Değer (TL)</label>
+            <input type="number" id="inToplam" step="any" min="0" placeholder="Otomatik hesaplanır" />
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button class="btn btn-upload" id="btnSaveSingle" type="button">Ekle ve Otomatik Güncelle</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1 KERELİK TOKEN MODALI -->
+  <div class="modal-backdrop" id="tokenModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>🔑 Tek Seferlik GitHub Bağlantısı</h2>
+        <button class="btn btn-sm" id="btnCloseToken" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="hint">
+          Otomatik dosya yükleme için GitHub Token kodunuzu <b>sadece 1 kez</b> buraya yapıştırın. Tarayıcınız bunu hatırlar; sonraki tüm yüklemelerde doğrudan <b>Dosya Yükle → Seç</b> yapmanız yeterlidir.
+        </div>
+        <div class="field">
+          <label>GitHub Fine-grained Token (alsat → Contents: Read & Write)</label>
+          <input type="password" id="cfgToken" placeholder="github_pat_..." />
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <button class="btn btn-danger btn-sm" id="btnClearToken" type="button">Bağlantıyı Sil</button>
+          <button class="btn btn-upload" id="btnSaveToken" type="button">Kaydet ve Devam Et</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+
+    const OWNER = "mbsarsiv-web";
+    const REPO = "alsat";
+    const CSV_HEADER = "TARIH,ARACI_KURUM,HISSE,ISLEM_TIPI,LOT_SAYISI,FIYAT,TOPLAM_DEGER";
+
     let allData = [];
     let sortCol = "tarih";
     let sortDir = -1;
+    let pendingAction = null; // Token girildikten sonra yarım kalan işi otomatik sürdürür
 
-    const fmtTL = (n, d = 2) => Number(n).toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
+    const fmtTL = (n, d = 2) =>
+      Number(n).toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
+
     const fmtDate = (iso) => {
+      if (!iso || !iso.includes("-")) return iso || "-";
       const [y, m, d] = iso.split("-");
       return `${d}.${m}.${y}`;
     };
+
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+    function getToken() {
+      return localStorage.getItem("alsat_token") || "";
+    }
+
+    function refreshKeyBtn() {
+      const btn = document.getElementById("btnToken");
+      const has = !!getToken();
+      btn.classList.toggle("ok", has);
+      btn.classList.toggle("missing", !has);
+      btn.title = has ? "GitHub bağlantısı aktif" : "GitHub Token gerekli (1 kerelik)";
+    }
+
+    function setProgress(state, text) {
+      const bar = document.getElementById("progressBar");
+      const spin = document.getElementById("progressSpin");
+      const txt = document.getElementById("progressText");
+      clearTimeout(window._progTimer);
+      bar.classList.remove("done", "err");
+
+      if (state === "hide") {
+        bar.classList.remove("show");
+        return;
+      }
+      bar.classList.add("show");
+      txt.textContent = text;
+
+      if (state === "loading") {
+        spin.style.display = "block";
+      } else if (state === "done") {
+        spin.style.display = "none";
+        bar.classList.add("done");
+        window._progTimer = setTimeout(() => bar.classList.remove("show"), 6000);
+      } else if (state === "err") {
+        spin.style.display = "none";
+        bar.classList.add("err");
+      }
+    }
+
+    function toBase64Utf8(str) {
+      const bytes = new TextEncoder().encode(str);
+      let bin = "";
+      bytes.forEach(b => bin += String.fromCharCode(b));
+      return btoa(bin);
+    }
+
+    function fromBase64Utf8(b64) {
+      const bin = atob(b64.replace(/\n/g, ""));
+      const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+      return new TextDecoder("utf-8").decode(bytes);
+    }
+
+    async function ghGetFile(path) {
+      const token = getToken();
+      const headers = { Accept: "application/vnd.github+json" };
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${path}?t=${Date.now()}`, {
+        headers,
+        cache: "no-store",
+      });
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`GitHub okuma hatası (${res.status})`);
+      return await res.json();
+    }
+
+    async function ghPutFile(path, contentText, message, sha = null) {
+      const token = getToken();
+      if (!token) throw new Error("Token eksik");
+      const body = { message, content: toBase64Utf8(contentText), branch: "main" };
+      if (sha) body.sha = sha;
+      const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${path}`, {
+        method: "PUT",
+        headers: {
+          Accept: "application/vnd.github+json",
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || `GitHub kayıt hatası (${res.status})`);
+      }
+      return await res.json();
+    }
+
+    async function fetchLatestJsonFromApi() {
+      const meta = await ghGetFile("veriler.json");
+      if (!meta) return null;
+      if (meta.content && meta.encoding === "base64") {
+        return { sha: meta.sha, data: JSON.parse(fromBase64Utf8(meta.content)) };
+      }
+      if (meta.download_url) {
+        const r = await fetch(`${meta.download_url}?t=${Date.now()}`, { cache: "no-store" });
+        if (r.ok) return { sha: meta.sha, data: await r.json() };
+      }
+      return null;
+    }
+
+    async function waitForRatesAndRefresh(prevSha, doneMessage) {
+      const start = Date.now();
+      const maxWaitMs = 95000;
+      while (Date.now() - start < maxWaitMs) {
+        const sec = Math.round((Date.now() - start) / 1000);
+        setProgress("loading", `Dolar ve Gram Altın kurları otomatik hesaplanıyor... (${sec} sn)`);
+        await sleep(4000);
+        try {
+          const latest = await fetchLatestJsonFromApi();
+          if (latest && latest.sha !== prevSha) {
+            applyData(latest.data);
+            setProgress("done", `✔ ${doneMessage} Kurlar hesaplandı ve tablo güncellendi.`);
+            return;
+          }
+        } catch (_) {}
+      }
+      await loadData();
+      setProgress("done", `✔ ${doneMessage} Kur güncellemesi tamamlanınca sayfa yenilenecektir.`);
+    }
+
+    function rowsToCsv(rows) {
+      const lines = [CSV_HEADER];
+      for (const r of rows) {
+        const esc = (v) => {
+          const s = String(v ?? "").trim();
+          return s.includes(",") ? `"${s.replace(/"/g, '""')}"` : s;
+        };
+        lines.push([
+          esc(r.TARIH),
+          esc(r.ARACI_KURUM),
+          esc(r.HISSE),
+          esc(r.ISLEM_TIPI),
+          r.LOT_SAYISI,
+          r.FIYAT,
+          r.TOPLAM_DEGER,
+        ].join(","));
+      }
+      return lines.join("\n") + "\n";
+    }
 
     function badgeClass(tip) {
       if (tip === "ALIŞ") return "b-alis";
@@ -315,10 +735,30 @@
       return "b-fon";
     }
 
+    function kurumClass(k) {
+      if (k === "İş Bankası") return "kurum-is";
+      if (k === "Oyak Yatırım") return "kurum-oyak";
+      return "kurum-diger";
+    }
+
     function fillSelect(id, values, label) {
       const el = document.getElementById(id);
+      const prev = el.value;
       el.innerHTML = `<option value="">${label}</option>` +
         values.map(v => `<option value="${v}">${v}</option>`).join("");
+      if (values.includes(prev)) el.value = prev;
+    }
+
+    function applyData(json) {
+      allData = json.islemler || [];
+      document.getElementById("metaInfo").textContent =
+        `Son Güncelleme: ${json.son_guncelleme} • Toplam ${json.toplam_islem} kayıt`;
+
+      fillSelect("fKurum", [...new Set(allData.map(r => r.araci_kurum))].sort(), "Tüm Kurumlar");
+      fillSelect("fHisse", [...new Set(allData.map(r => r.hisse))].sort(), "Tüm Hisseler");
+      fillSelect("fTip", [...new Set(allData.map(r => r.islem_tipi))].sort(), "Tüm İşlemler");
+      fillSelect("fYil", [...new Set(allData.map(r => r.tarih.slice(0, 4)))].sort().reverse(), "Tüm Yıllar");
+      render();
     }
 
     function render() {
@@ -333,12 +773,18 @@
         if (hisse && r.hisse !== hisse) return false;
         if (tip && r.islem_tipi !== tip) return false;
         if (yil && !r.tarih.startsWith(yil)) return false;
-        if (q && !r.hisse.includes(q) && !fmtDate(r.tarih).includes(q) && !r.araci_kurum.toUpperCase().includes(q)) return false;
+        if (
+          q &&
+          !r.hisse.includes(q) &&
+          !fmtDate(r.tarih).includes(q) &&
+          !r.tarih.includes(q) &&
+          !r.araci_kurum.toUpperCase().includes(q)
+        ) return false;
         return true;
       });
 
       rows.sort((a, b) => {
-        let va = a[sortCol], vb = b[sortCol];
+        const va = a[sortCol], vb = b[sortCol];
         if (typeof va === "string") return va.localeCompare(vb, "tr") * sortDir;
         return (va - vb) * sortDir;
       });
@@ -372,14 +818,14 @@
 
       const tbody = document.getElementById("tbody");
       if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="9" class="status">Filtreye uyan işlem bulunamadı.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" class="status">Filtreye uyan işlem bulunamadı.</td></tr>`;
         return;
       }
 
       tbody.innerHTML = rows.map(r => `
         <tr>
           <td>${fmtDate(r.tarih)}</td>
-          <td class="${r.araci_kurum === 'İş Bankası' ? 'kurum-is' : 'kurum-oyak'}">${r.araci_kurum}</td>
+          <td class="${kurumClass(r.araci_kurum)}">${r.araci_kurum}</td>
           <td class="hisse-kod">${r.hisse}</td>
           <td><span class="badge ${badgeClass(r.islem_tipi)}">${r.islem_tipi}</span></td>
           <td class="num">${fmtTL(r.lot, Number.isInteger(r.lot) ? 0 : 2)}</td>
@@ -393,31 +839,586 @@
             ${fmtTL(r.gr_altin_tl, 2)} ₺
             <span class="sub-eq">${fmtTL(r.gr_altin_karsiligi, 2)} gr</span>
           </td>
+          <td style="text-align:center;">
+            <button class="btn btn-danger btn-sm" type="button"
+              onclick="deleteSingleRow('${r.kaynak || ''}', ${r.satir_no ?? -1}, '${fmtDate(r.tarih)} ${r.hisse} ${r.lot} lot')">Sil</button>
+          </td>
         </tr>
       `).join("");
     }
 
-    async function init() {
+    async function loadData() {
       try {
-        const res = await fetch(`./veriler.json?v=${Date.now()}`);
+        if (getToken()) {
+          const latest = await fetchLatestJsonFromApi();
+          if (latest && latest.data) {
+            applyData(latest.data);
+            return;
+          }
+        }
+        const res = await fetch(`./veriler.json?v=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) throw new Error("veriler.json bulunamadı");
-        const json = await res.json();
-        allData = json.islemler || [];
-        document.getElementById("metaInfo").textContent =
-          `Son Güncelleme: ${json.son_guncelleme} • Toplam ${json.toplam_islem} kayıt`;
-
-        fillSelect("fKurum", [...new Set(allData.map(r => r.araci_kurum))].sort(), "Tüm Kurumlar");
-        fillSelect("fHisse", [...new Set(allData.map(r => r.hisse))].sort(), "Tüm Hisseler");
-        fillSelect("fTip", [...new Set(allData.map(r => r.islem_tipi))].sort(), "Tüm İşlemler");
-        fillSelect("fYil", [...new Set(allData.map(r => r.tarih.slice(0, 4)))].sort().reverse(), "Tüm Yıllar");
-
-        render();
+        applyData(await res.json());
       } catch (err) {
-        document.getElementById("metaInfo").textContent = "Hata";
+        document.getElementById("metaInfo").textContent = "Veri bekleniyor";
         document.getElementById("tbody").innerHTML =
-          `<tr><td colspan="9" class="status">veriler.json okunamadı. Sayfayı yenileyin veya Actions sekmesini kontrol edin.</td></tr>`;
+          `<tr><td colspan="10" class="status">veriler.json okunamadı. Birkaç saniye sonra sayfayı yenileyin.</td></tr>`;
       }
     }
+
+    // ==========================================
+    // DOSYA AYRIŞTIRICILAR (OYAK XLS, İŞBANK PDF, CSV)
+    // ==========================================
+    function excelDateToIso(v) {
+      if (v instanceof Date && !isNaN(v)) {
+        return `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, "0")}-${String(v.getDate()).padStart(2, "0")}`;
+      }
+      if (typeof v === "number") {
+        return new Date(Math.round((v - 25569) * 86400 * 1000)).toISOString().slice(0, 10);
+      }
+      const s = String(v || "").trim();
+      let m = s.match(/^(\d{2})[./](\d{2})[./](\d{4})/);
+      if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+      m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+      return "";
+    }
+
+    function parseFlexNum(v) {
+      if (typeof v === "number") return isNaN(v) ? 0 : v;
+      let s = String(v || "").trim().replace(/[₺TL\s"]/g, "");
+      if (!s) return 0;
+      if (s.includes(",") && s.includes(".")) {
+        s = s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
+      } else if (s.includes(",")) {
+        s = s.replace(",", ".");
+      }
+      return parseFloat(s) || 0;
+    }
+
+    function parseOyakWorkbook(arrayBuffer) {
+      const wb = XLSX.read(arrayBuffer, { type: "array", cellDates: true });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true });
+
+      let hdrIdx = -1, cTarih = 9, cAcik = 10, cBorc = 16, cAlacak = 19;
+      for (let i = 0; i < Math.min(matrix.length, 45); i++) {
+        const row = matrix[i] || [];
+        const acikPos = row.findIndex(c => String(c || "").trim() === "Açıklama");
+        if (acikPos !== -1) {
+          hdrIdx = i;
+          cAcik = acikPos;
+          const tPos = row.findIndex(c => String(c || "").trim() === "Tarih");
+          const bPos = row.findIndex(c => String(c || "").includes("Borç"));
+          const aPos = row.findIndex(c => String(c || "").includes("Alacak"));
+          if (tPos !== -1) cTarih = tPos;
+          if (bPos !== -1) cBorc = bPos;
+          if (aPos !== -1) cAlacak = aPos;
+          break;
+        }
+      }
+
+      const tx = [];
+      const haTahsil = {};
+      const haIade = {};
+
+      for (let i = hdrIdx + 1; i < matrix.length; i++) {
+        const row = matrix[i];
+        if (!row || !row[cAcik]) continue;
+        const acik = String(row[cAcik]).trim();
+        const takasIso = excelDateToIso(row[cTarih]);
+        const borc = parseFlexNum(row[cBorc]);
+        const alacak = parseFlexNum(row[cAlacak]);
+
+        const mHs = acik.match(/^(\d{2})[./](\d{2})[./](\d{4})\s+Ref\s*=\s*\S+\s+(HA|HS)\s+([\d.]+)x([\d.]+)\s+([A-Z0-9]+)/);
+        if (mHs) {
+          const [, dd, mm, yyyy, kod, fiyatS, lotS, hisse] = mHs;
+          const fiyat = parseFloat(fiyatS);
+          const lot = parseFloat(lotS);
+          const tip = kod === "HA" ? "ALIŞ" : "SATIŞ";
+          const tutar = kod === "HA" ? borc : alacak;
+          tx.push({
+            TARIH: `${yyyy}-${mm}-${dd}`,
+            ARACI_KURUM: "Oyak Yatırım",
+            HISSE: hisse,
+            ISLEM_TIPI: tip,
+            LOT_SAYISI: Number.isInteger(lot) ? lot : Number(lot.toFixed(4)),
+            FIYAT: Number(fiyat.toFixed(4)),
+            TOPLAM_DEGER: Number((tutar || lot * fiyat).toFixed(2)),
+          });
+          continue;
+        }
+
+        const mFon = acik.match(/^([\d.]+)\s+liradan\s+([\d.]+)\s+pay\s+([A-Z0-9]+)\s*-/i);
+        if (mFon) {
+          const fiyat = parseFloat(mFon[1]);
+          const lot = parseFloat(mFon[2]);
+          const fon = mFon[3].toUpperCase();
+          const tip = alacak > 0 ? "FON SATIŞ" : "FON ALIŞ";
+          const tutar = alacak > 0 ? alacak : borc;
+          tx.push({
+            TARIH: takasIso,
+            ARACI_KURUM: "Oyak Yatırım",
+            HISSE: fon,
+            ISLEM_TIPI: tip,
+            LOT_SAYISI: Number.isInteger(lot) ? lot : Number(lot.toFixed(4)),
+            FIYAT: Number(fiyat.toFixed(6)),
+            TOPLAM_DEGER: Number(tutar.toFixed(2)),
+          });
+          continue;
+        }
+
+        const mHa1 = acik.match(/^(\d+)\s+(\d+)\s+adet\s+([A-Z0-9]+)\s+Halka Arz Tahsil/i);
+        const mHa2 = acik.match(/^(\d+)\s*:\s*talep numaralı\s+([A-Z0-9]+)\s+Halka Arz Tahsilatı,\s*(\d+)\s+adet/i);
+        const mIade = acik.match(/^(\d+)\s+.*\s+(\d+)\s+([A-Z0-9]+)\s+için iade/i);
+        if (mHa1) {
+          haTahsil[mHa1[1]] = { tarih: takasIso, hisse: mHa1[3], talepLot: parseFloat(mHa1[2]), tahsil: borc };
+        } else if (mHa2) {
+          haTahsil[mHa2[1]] = { tarih: takasIso, hisse: mHa2[2], talepLot: parseFloat(mHa2[3]), tahsil: borc };
+        } else if (mIade) {
+          haIade[mIade[1]] = alacak;
+        }
+      }
+
+      for (const [tno, info] of Object.entries(haTahsil)) {
+        const birim = info.tahsil / info.talepLot;
+        const iade = haIade[tno] || 0;
+        const netTutar = Number((info.tahsil - iade).toFixed(2));
+        const netLot = Number((netTutar / birim).toFixed(4));
+        if (netLot > 0) {
+          tx.push({
+            TARIH: info.tarih,
+            ARACI_KURUM: "Oyak Yatırım",
+            HISSE: info.hisse,
+            ISLEM_TIPI: "HALKA ARZ",
+            LOT_SAYISI: Number.isInteger(netLot) ? netLot : netLot,
+            FIYAT: Number(birim.toFixed(4)),
+            TOPLAM_DEGER: netTutar,
+          });
+        }
+      }
+      return tx;
+    }
+
+    async function parseIsbankPdf(arrayBuffer) {
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let fullText = "";
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const tc = await page.getTextContent();
+        fullText += tc.items.map(it => it.str).join(" ") + "\n";
+      }
+
+      const chunks = fullText.split(/(?=\d{2}\/\d{2}\/\d{4}-\d{2}:\d{2}:\d{2})/);
+      const parseTr = (s) => parseFloat(s.replace(/\./g, "").replace(",", "."));
+      const parseEn = (s) => parseFloat(s.replace(/[+\s,]/g, ""));
+      const toDateObj = (dmy) => {
+        const [d, m, y] = dmy.split("/");
+        return new Date(`${y}-${m}-${d}T00:00:00`);
+      };
+      const dmyToIso = (dmy) => {
+        const [d, m, y] = dmy.split("/");
+        return `${y}-${m}-${d}`;
+      };
+
+      const parsed = [];
+      for (let c of chunks) {
+        c = c.replace(/\s+/g, " ").trim();
+        const m = c.match(/^(\d{2}\/\d{2}\/\d{4})-\d{2}:\d{2}:\d{2}\s*(\d{8})\s*(Sistem|İşCep|İnternet|Diğer|Şube)\s*(-?[\d.]+,\d{2})\s*(-?[\d.]+,\d{2})\s*(-?[\d.]+,\d{2})?\s*(QA|QZ|HX|ZG|MN|QX|QY)\s*(.*)$/);
+        if (!m) continue;
+        parsed.push({
+          tarih: m[1],
+          dt: toDateObj(m[1]),
+          tutar: Math.abs(parseTr(m[4])),
+          kod: m[7],
+          acik: m[8].split(/Sayfa \d+|İşlem Tarihi|\(\*\) Bloke/)[0].trim(),
+        });
+      }
+
+      const orders = [];
+      for (const p of parsed) {
+        if (p.kod === "QX" || p.kod === "QY") {
+          const hm = p.acik.match(/^([A-Z0-9]+)\s*-/);
+          const am = p.acik.match(/Adet:\s*([+-]?\s*[\d,.]+)/);
+          const fm = p.acik.match(/Fiyat\/Faiz:\s*([+-]?[\d,.]+)/);
+          if (hm && am && fm) {
+            orders.push({
+              dt: p.dt,
+              tarih: p.tarih,
+              hisse: hm[1],
+              tip: p.kod === "QX" ? "ALIŞ" : "SATIŞ",
+              lot: Math.abs(parseEn(am[1])),
+              used: false,
+            });
+          }
+        }
+      }
+
+      function findOrderIso(settleDt, hisse, tip, lot, fallbackDmy) {
+        for (const o of orders) {
+          const diff = (settleDt - o.dt) / 86400000;
+          if (!o.used && o.hisse === hisse && o.tip === tip && Math.abs(o.lot - lot) < 0.01 && diff >= 1 && diff <= 10) {
+            o.used = true;
+            return dmyToIso(o.tarih);
+          }
+        }
+        for (const o of orders) {
+          const diff = (settleDt - o.dt) / 86400000;
+          if (!o.used && o.hisse === hisse && o.tip === tip && o.lot >= lot && diff >= 1 && diff <= 10) {
+            o.used = true;
+            return dmyToIso(o.tarih);
+          }
+        }
+        return dmyToIso(fallbackDmy);
+      }
+
+      const tx = [];
+      for (const p of parsed) {
+        if (p.kod === "QA" || p.kod === "QZ" || p.kod === "ZG") {
+          const hm = p.acik.match(/^([A-Z0-9]+)\s*-/);
+          const fm = p.acik.match(/Fiyat\/Faiz:\s*([+-]?[\d,.]+)/);
+          const am = p.acik.match(/Adet:\s*([+-]?\s*[\d,.]+)/);
+          if (!hm || !fm || !am) continue;
+          const fiyat = Math.abs(parseEn(fm[1]));
+          if (p.kod === "QA" && fiyat < 0.05) continue;
+          const lot = Math.abs(parseEn(am[1]));
+          const tip = p.kod === "QZ" ? "SATIŞ" : "ALIŞ";
+          tx.push({
+            TARIH: findOrderIso(p.dt, hm[1], tip, lot, p.tarih),
+            ARACI_KURUM: "İş Bankası",
+            HISSE: hm[1],
+            ISLEM_TIPI: tip,
+            LOT_SAYISI: Number.isInteger(lot) ? lot : Number(lot.toFixed(4)),
+            FIYAT: Number(fiyat.toFixed(4)),
+            TOPLAM_DEGER: Number(p.tutar.toFixed(2)),
+          });
+        } else if (p.kod === "HX" && p.acik.includes("Adet:")) {
+          const hm = p.acik.match(/^([A-Z0-9]+)\s*-/);
+          const fm = p.acik.match(/Fiyat\/Faiz:\s*([+-]?[\d,.]+)/);
+          const am = p.acik.match(/Adet:\s*([+-]?\s*[\d,.]+)/);
+          if (!hm || !fm || !am) continue;
+          const fiyat = Math.abs(parseEn(fm[1]));
+          const lot = Math.abs(parseEn(am[1]));
+          tx.push({
+            TARIH: dmyToIso(p.tarih),
+            ARACI_KURUM: "İş Bankası",
+            HISSE: hm[1],
+            ISLEM_TIPI: "HALKA ARZ",
+            LOT_SAYISI: Number.isInteger(lot) ? lot : Number(lot.toFixed(4)),
+            FIYAT: Number(fiyat.toFixed(4)),
+            TOPLAM_DEGER: Number((fiyat * lot).toFixed(2)),
+          });
+        } else if (p.kod === "MN") {
+          const fmCode = p.acik.match(/\d+-([A-Z0-9]+)-/);
+          const fm = p.acik.match(/Fiyat\/Faiz:\s*([+-]?[\d,.]+)/);
+          const am = p.acik.match(/Adt:\s*([+-]?\s*[\d,.]+)/);
+          if (!fmCode || !fm || !am) continue;
+          const fiyat = Math.abs(parseEn(fm[1]));
+          const lot = Math.abs(parseEn(am[1]));
+          tx.push({
+            TARIH: dmyToIso(p.tarih),
+            ARACI_KURUM: "İş Bankası",
+            HISSE: fmCode[1],
+            ISLEM_TIPI: p.acik.includes("ALIM") ? "FON ALIŞ" : "FON SATIŞ",
+            LOT_SAYISI: Number.isInteger(lot) ? lot : Number(lot.toFixed(4)),
+            FIYAT: Number(fiyat.toFixed(6)),
+            TOPLAM_DEGER: Number(p.tutar.toFixed(2)),
+          });
+        }
+      }
+      return tx;
+    }
+
+    function parseGenericCsv(text) {
+      const clean = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").trim();
+      const lines = clean.split("\n").filter(l => l.trim());
+      if (lines.length < 2) return [];
+      const sep = lines[0].includes(";") ? ";" : ",";
+      const headers = lines[0].split(sep).map(h =>
+        h.trim().toUpperCase().replace(/İ/g, "I").replace(/Ş/g, "S").replace(/Ğ/g, "G").replace(/Ü/g, "U").replace(/Ö/g, "O").replace(/Ç/g, "C").replace(/\s+/g, "_")
+      );
+      const idx = (name) => headers.indexOf(name);
+      const tx = [];
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(sep).map(c => c.trim().replace(/^"|"$/g, ""));
+        const tarih = excelDateToIso(cols[idx("TARIH")]);
+        if (!tarih) continue;
+        const lot = parseFlexNum(cols[idx("LOT_SAYISI")]);
+        const fiyat = parseFlexNum(cols[idx("FIYAT")]);
+        const toplam = idx("TOPLAM_DEGER") >= 0 ? parseFlexNum(cols[idx("TOPLAM_DEGER")]) : Number((lot * fiyat).toFixed(2));
+        tx.push({
+          TARIH: tarih,
+          ARACI_KURUM: cols[idx("ARACI_KURUM")] || "Diğer",
+          HISSE: (cols[idx("HISSE")] || "").toUpperCase(),
+          ISLEM_TIPI: (cols[idx("ISLEM_TIPI")] || "ALIŞ").toUpperCase(),
+          LOT_SAYISI: lot,
+          FIYAT: fiyat,
+          TOPLAM_DEGER: Number(toplam.toFixed(2)),
+        });
+      }
+      return tx;
+    }
+
+    // ==========================================
+    // TEK TIKLA OTOMATİK DOSYA YÜKLEME MOTORU
+    // ==========================================
+    async function processAndUploadFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+
+      if (!getToken()) {
+        pendingAction = () => processAndUploadFiles(files);
+        openTokenModal();
+        return;
+      }
+
+      document.getElementById("btnUploadFile").disabled = true;
+      try {
+        const prevMeta = await ghGetFile("veriler.json").catch(() => null);
+        const prevSha = prevMeta ? prevMeta.sha : null;
+        let totalAdded = 0;
+
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          const ext = file.name.split(".").pop().toLowerCase();
+          setProgress("loading", `Dosya okunuyor ve kişisel bilgiler temizleniyor: ${file.name}`);
+
+          let rows = [];
+          if (ext === "xls" || ext === "xlsx") {
+            rows = parseOyakWorkbook(await file.arrayBuffer());
+          } else if (ext === "pdf") {
+            rows = await parseIsbankPdf(await file.arrayBuffer());
+          } else if (ext === "csv") {
+            rows = parseGenericCsv(await file.text());
+          } else {
+            throw new Error(`Desteklenmeyen dosya türü: ${file.name}`);
+          }
+
+          if (!rows.length) {
+            throw new Error(`${file.name} içinden işlem satırı bulunamadı.`);
+          }
+
+          const dates = rows.map(r => r.TARIH).sort();
+          const kurumSlug = rows[0].ARACI_KURUM.toLowerCase().includes("oyak")
+            ? "oyak"
+            : rows[0].ARACI_KURUM.toLowerCase().includes("iş")
+              ? "isbank"
+              : "veri";
+          const yilTag = dates[0].slice(0, 4) === dates[dates.length - 1].slice(0, 4)
+            ? dates[0].slice(0, 4)
+            : `${dates[0].slice(0, 4)}_${dates[dates.length - 1].slice(0, 4)}`;
+
+          const targetPath = `veriler/${kurumSlug}_${yilTag}.csv`;
+          setProgress("loading", `GitHub'a yükleniyor: ${targetPath} (${rows.length} işlem)...`);
+
+          const existing = await ghGetFile(targetPath);
+          await ghPutFile(
+            targetPath,
+            rowsToCsv(rows),
+            `Otomatik yükleme: ${targetPath} (${rows.length} işlem)`,
+            existing ? existing.sha : null
+          );
+          totalAdded += rows.length;
+        }
+
+        await waitForRatesAndRefresh(prevSha, `${totalAdded} işlem yüklendi!`);
+      } catch (err) {
+        setProgress("err", `Hata: ${err.message}`);
+      } finally {
+        document.getElementById("btnUploadFile").disabled = false;
+        document.getElementById("hiddenFileInput").value = "";
+      }
+    }
+
+    // ==========================================
+    // TEKİL İŞLEM EKLE & SİL
+    // ==========================================
+    function calcAutoTotal() {
+      const lot = parseFloat(document.getElementById("inLot").value);
+      const fiyat = parseFloat(document.getElementById("inFiyat").value);
+      if (!isNaN(lot) && !isNaN(fiyat)) {
+        document.getElementById("inToplam").value = (lot * fiyat).toFixed(2);
+      }
+    }
+
+    async function saveSingleTrade() {
+      if (!getToken()) {
+        pendingAction = () => saveSingleTrade();
+        openTokenModal();
+        return;
+      }
+
+      const tarih = document.getElementById("inTarih").value;
+      let kurum = document.getElementById("inKurum").value;
+      if (kurum === "Diğer") kurum = document.getElementById("inCustomKurum").value.trim();
+      const hisse = document.getElementById("inHisse").value.trim().toUpperCase();
+      const tip = document.getElementById("inTip").value;
+      const lot = parseFloat(document.getElementById("inLot").value);
+      const fiyat = parseFloat(document.getElementById("inFiyat").value);
+      let toplam = parseFloat(document.getElementById("inToplam").value);
+
+      if (!tarih || !kurum || !hisse || isNaN(lot) || lot <= 0 || isNaN(fiyat) || fiyat < 0) {
+        alert("Lütfen tüm alanları eksiksiz doldurun.");
+        return;
+      }
+      if (isNaN(toplam) || toplam <= 0) toplam = Number((lot * fiyat).toFixed(2));
+
+      document.getElementById("singleModal").classList.remove("open");
+      setProgress("loading", `${hisse} işlemi GitHub'a kaydediliyor...`);
+
+      try {
+        const prevMeta = await ghGetFile("veriler.json").catch(() => null);
+        const prevSha = prevMeta ? prevMeta.sha : null;
+
+        const path = "veriler/manuel_islemler.csv";
+        const existing = await ghGetFile(path);
+        let content = CSV_HEADER + "\n";
+        let sha = null;
+        if (existing) {
+          sha = existing.sha;
+          content = fromBase64Utf8(existing.content).replace(/\r\n/g, "\n");
+          if (!content.endsWith("\n")) content += "\n";
+        }
+        content += `${tarih},${kurum},${hisse},${tip},${lot},${fiyat},${toplam.toFixed(2)}\n`;
+        await ghPutFile(path, content, `Yeni işlem: ${tarih} ${hisse} ${tip}`, sha);
+
+        document.getElementById("inHisse").value = "";
+        document.getElementById("inLot").value = "";
+        document.getElementById("inFiyat").value = "";
+        document.getElementById("inToplam").value = "";
+
+        await waitForRatesAndRefresh(prevSha, `${hisse} işlemi eklendi!`);
+      } catch (err) {
+        setProgress("err", `Hata: ${err.message}`);
+      }
+    }
+
+    window.deleteSingleRow = async function (kaynak, satirNo, label) {
+      if (!kaynak || satirNo < 0) {
+        alert("Kaynak satır bilgisi bulunamadı.");
+        return;
+      }
+      if (!getToken()) {
+        pendingAction = () => window.deleteSingleRow(kaynak, satirNo, label);
+        openTokenModal();
+        return;
+      }
+      if (!confirm(`"${label}" kaydını silmek istediğinize emin misiniz?`)) return;
+
+      setProgress("loading", `Kayıt siliniyor: ${label}...`);
+      try {
+        const prevMeta = await ghGetFile("veriler.json").catch(() => null);
+        const prevSha = prevMeta ? prevMeta.sha : null;
+
+        const fileObj = await ghGetFile(kaynak);
+        if (!fileObj) throw new Error("Dosya bulunamadı.");
+        const lines = fromBase64Utf8(fileObj.content).replace(/\r\n/g, "\n").split("\n").filter(l => l.trim() !== "");
+        const header = lines[0];
+        const dataLines = lines.slice(1);
+        if (satirNo >= dataLines.length) throw new Error("Satır sırası değişmiş, sayfayı yenileyin.");
+        dataLines.splice(satirNo, 1);
+        await ghPutFile(kaynak, [header, ...dataLines].join("\n") + "\n", `Silindi: ${label}`, fileObj.sha);
+
+        await waitForRatesAndRefresh(prevSha, `"${label}" silindi!`);
+      } catch (err) {
+        setProgress("err", `Silme hatası: ${err.message}`);
+      }
+    };
+
+    // ==========================================
+    // OLAYLAR VE SÜRÜKLE-BIRAK
+    // ==========================================
+    function openTokenModal() {
+      document.getElementById("cfgToken").value = getToken();
+      document.getElementById("tokenModal").classList.add("open");
+    }
+
+    document.getElementById("btnUploadFile").addEventListener("click", () => {
+      if (!getToken()) {
+        pendingAction = () => document.getElementById("hiddenFileInput").click();
+        openTokenModal();
+        return;
+      }
+      document.getElementById("hiddenFileInput").click();
+    });
+
+    document.getElementById("hiddenFileInput").addEventListener("change", (e) => {
+      processAndUploadFiles(e.target.files);
+    });
+
+    document.getElementById("btnSingleOpen").addEventListener("click", () => {
+      if (!document.getElementById("inTarih").value) {
+        document.getElementById("inTarih").value = new Date().toISOString().slice(0, 10);
+      }
+      document.getElementById("singleModal").classList.add("open");
+    });
+
+    document.getElementById("btnCloseSingle").addEventListener("click", () => {
+      document.getElementById("singleModal").classList.remove("open");
+    });
+    document.getElementById("singleModal").addEventListener("click", (e) => {
+      if (e.target.id === "singleModal") document.getElementById("singleModal").classList.remove("open");
+    });
+
+    document.getElementById("btnToken").addEventListener("click", openTokenModal);
+    document.getElementById("btnCloseToken").addEventListener("click", () => {
+      pendingAction = null;
+      document.getElementById("tokenModal").classList.remove("open");
+    });
+
+    document.getElementById("btnSaveToken").addEventListener("click", () => {
+      const val = document.getElementById("cfgToken").value.trim();
+      if (!val) { alert("Lütfen geçerli bir GitHub Token yapıştırın."); return; }
+      localStorage.setItem("alsat_token", val);
+      refreshKeyBtn();
+      document.getElementById("tokenModal").classList.remove("open");
+      if (pendingAction) {
+        const fn = pendingAction;
+        pendingAction = null;
+        fn();
+      } else {
+        setProgress("done", "✔ GitHub bağlantısı kaydedildi. Artık doğrudan Dosya Yükle yapabilirsiniz.");
+      }
+    });
+
+    document.getElementById("btnClearToken").addEventListener("click", () => {
+      if (!confirm("Kayıtlı GitHub Token silinsin mi?")) return;
+      localStorage.removeItem("alsat_token");
+      document.getElementById("cfgToken").value = "";
+      refreshKeyBtn();
+      document.getElementById("tokenModal").classList.remove("open");
+    });
+
+    document.getElementById("inKurum").addEventListener("change", (e) => {
+      document.getElementById("wrapCustomKurum").style.display = e.target.value === "Diğer" ? "flex" : "none";
+    });
+    document.getElementById("inLot").addEventListener("input", calcAutoTotal);
+    document.getElementById("inFiyat").addEventListener("input", calcAutoTotal);
+    document.getElementById("btnSaveSingle").addEventListener("click", saveSingleTrade);
+
+    // Tüm ekranda sürükle-bırak
+    let dragCounter = 0;
+    window.addEventListener("dragenter", (e) => {
+      e.preventDefault();
+      dragCounter++;
+      document.getElementById("dropOverlay").classList.add("show");
+    });
+    window.addEventListener("dragover", (e) => e.preventDefault());
+    window.addEventListener("dragleave", () => {
+      dragCounter--;
+      if (dragCounter <= 0) {
+        dragCounter = 0;
+        document.getElementById("dropOverlay").classList.remove("show");
+      }
+    });
+    window.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      document.getElementById("dropOverlay").classList.remove("show");
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        processAndUploadFiles(e.dataTransfer.files);
+      }
+    });
 
     ["fSearch", "fKurum", "fHisse", "fTip", "fYil"].forEach(id => {
       document.getElementById(id).addEventListener("input", render);
@@ -442,7 +1443,8 @@
       });
     });
 
-    init();
+    refreshKeyBtn();
+    loadData();
   </script>
 </body>
 </html>
