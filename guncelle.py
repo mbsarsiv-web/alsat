@@ -29,7 +29,7 @@ KOMISYONSUZ_MALIYET_KURUMLARI = {"İş Bankası"}
 
 # Alınan temettü, maliyetten düşülür. İş Yatırım'ın kendi ekranı bu temettüyü maliyete yansıtmadığı için
 # ekran değeriyle birebir tutması adına burada hariç tutulur (temettü yine de "Temettü geliri" olarak görünür).
-# Biçim: (HİSSE, "YYYY-MM-DD")
+# Biçim: (HİSSE, "YYYY-MM-DD")  [±5 gün toleranslı kontrol edilir]
 TEMETTU_MALIYETE_ETKISIZ = {("TUPRS", "2023-10-03")}
 
 MALIYET_TOLERANS_YUZDE = 0.25  # hesaplanan ve resmi ortalama maliyet arasındaki kabul edilen fark (%)
@@ -78,6 +78,14 @@ def is_ruchan(hisse: str, all_tickers: set) -> bool:
         return True
     if len(h) >= 5 and h.endswith("R") and h[:-1] in all_tickers:
         return True
+    return False
+
+
+def is_temettu_etkisiz(hisse: str, tarih_iso: str) -> bool:
+    dt = pd.Timestamp(tarih_iso)
+    for h, t in TEMETTU_MALIYETE_ETKISIZ:
+        if h == hisse and abs((dt - pd.Timestamp(t)).days) <= 5:
+            return True
     return False
 
 
@@ -352,7 +360,7 @@ def hesapla_pozisyon_maliyeti(rows: list):
 
 
 # ==========================================
-# İŞ YATIRIM BÖLÜNME KAYNAĞI (+ kalıcı önbellek)
+# İŞ YATIRIM BÖLÜNME & TEMETTÜ KAYNAĞI (+ kalıcı önbellek)
 # ==========================================
 def _norm_key(k: str) -> str:
     return (str(k).upper().replace("İ", "I").replace("Ü", "U").replace("Ş", "S")
@@ -400,9 +408,12 @@ def _isy_post(hisse: str) -> list:
     return d if isinstance(d, list) else []
 
 
-def _isy_extract_splits(records: list, hisse: str, debug: dict) -> list:
-    """Bedelsiz (İK + Temettü) oranlarından çarpan üretir. Nakit temettü ve bedelli çarpana girmez."""
-    out = []
+def _isy_extract_splits_and_dividends(records: list, hisse: str, today_dt: pd.Timestamp, debug: dict):
+    """Tek İş Yatırım yanıtından hem bedelsiz bölünmeleri hem gerçekleşen nakit temettüleri çıkarır."""
+    splits = []
+    dividends = []
+    seen_div_dates = set()
+
     for rec in records:
         if not isinstance(rec, dict):
             continue
@@ -416,6 +427,11 @@ def _isy_extract_splits(records: list, hisse: str, debug: dict) -> list:
                 dt = _isy_parse_date(v)
                 if dt is not None:
                     break
+        if dt is None:
+            continue
+        dt_iso = dt.strftime("%Y-%m-%d")
+
+        # 1) Bedelsiz (İK + Temettü) oranlarından bölünme çarpanı
         ik = tem = 0.0
         for k, v in keys.items():
             if "BEDELSIZ" in k and "TEMETTU" in k:
@@ -424,19 +440,55 @@ def _isy_extract_splits(records: list, hisse: str, debug: dict) -> list:
                 ik = max(ik, _isy_num(v))
             elif "BEDELSIZ" in k and ("IK" in k or "ARTIRIM" in k) and not ik:
                 ik = _isy_num(v)
-        toplam = ik + tem
-        if dt is not None and toplam > 0:
-            out.append({
+        toplam_bedelsiz = ik + tem
+        if toplam_bedelsiz > 0:
+            splits.append({
                 "hisse": hisse,
-                "tarih": dt.strftime("%Y-%m-%d"),
-                "oran": round(1.0 + toplam / 100.0, 8),
+                "tarih": dt_iso,
+                "oran": round(1.0 + toplam_bedelsiz / 100.0, 8),
                 "kaynak": "İş Yatırım",
             })
-    return out
+
+        # 2) Gerçekleşen nakit temettü (planlanan gelecek tarihler hariç)
+        if dt <= today_dt:
+            net_oran = 0.0
+            brut_oran = 0.0
+            hisse_basi = 0.0
+            for k, v in keys.items():
+                if "NAKIT" in k and "NET" in k:
+                    net_oran = max(net_oran, _isy_num(v))
+                elif "NAKIT" in k and ("BRUT" in k or "ORAN" in k) and "NET" not in k and "DAGIT" not in k:
+                    brut_oran = max(brut_oran, _isy_num(v))
+                elif "HISSE_BASI" in k or ("NAKIT" in k and "HISSE" in k):
+                    hisse_basi = max(hisse_basi, _isy_num(v))
+
+            net_tl = 0.0
+            brut_tl = 0.0
+            if net_oran > 0:
+                net_tl = net_oran / 100.0
+                brut_tl = (brut_oran / 100.0) if brut_oran > 0 else (hisse_basi if hisse_basi > 0 else net_tl)
+            elif brut_oran > 0 or hisse_basi > 0:
+                brut_tl = (brut_oran / 100.0) if brut_oran > 0 else hisse_basi
+                # 22.12.2024 sonrası temettü stopajı %15, öncesi %10
+                stopaj = 0.15 if dt >= pd.Timestamp("2024-12-22") else 0.10
+                net_tl = brut_tl * (1.0 - stopaj)
+
+            if net_tl > 0 and dt_iso not in seen_div_dates:
+                seen_div_dates.add(dt_iso)
+                dividends.append({
+                    "hisse": hisse,
+                    "tarih": dt_iso,
+                    "net_tl": round(net_tl, 6),
+                    "brut_tl": round(brut_tl, 6),
+                    "kaynak": "İş Yatırım",
+                })
+
+    return splits, dividends
 
 
-def fetch_isy_splits(tickers: list):
-    """Dönüş: (bölünme listesi, başarıyla sorgulanan hisseler). Başarısızlıkta önbellekteki son iyi kopya kullanılır."""
+def fetch_isy_data(tickers: list, today_dt: pd.Timestamp):
+    """Dönüş: (bölünme listesi, temettü listesi, başarıyla sorgulanan hisseler).
+    Başarısızlıkta önbellekteki son iyi kopya kullanılır."""
     cache = {}
     if os.path.exists(ISY_CACHE):
         try:
@@ -445,20 +497,27 @@ def fetch_isy_splits(tickers: list):
         except Exception:
             cache = {}
 
-    all_splits, ok_set, debug = [], set(), {}
+    all_splits, all_dividends, ok_set, debug = [], [], set(), {}
     for hisse in sorted(set(tickers)):
         try:
             recs = _isy_post(hisse)
-            sp = _isy_extract_splits(recs, hisse, debug)
-            cache[hisse] = {"guncelleme": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "bolunmeler": sp, "kayit": len(recs)}
+            sp, dv = _isy_extract_splits_and_dividends(recs, hisse, today_dt, debug)
+            cache[hisse] = {
+                "guncelleme": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+                "bolunmeler": sp,
+                "temettuler": dv,
+                "kayit": len(recs),
+            }
             if recs:
                 ok_set.add(hisse)
             time.sleep(0.4)
         except Exception as exc:
             print(f"İş Yatırım sorgusu başarısız ({hisse}): {exc} -> önbellek kullanılıyor")
+
         entry = cache.get(hisse)
         if entry:
             all_splits.extend(entry.get("bolunmeler", []))
+            all_dividends.extend(entry.get("temettuler", []))
             if hisse not in ok_set and entry.get("kayit", 0) > 0:
                 ok_set.add(hisse)
 
@@ -473,7 +532,7 @@ def fetch_isy_splits(tickers: list):
             json.dump(cache, f, ensure_ascii=False, indent=1)
     except Exception as exc:
         print(f"Önbellek yazılamadı: {exc}")
-    return all_splits, ok_set
+    return all_splits, all_dividends, ok_set
 
 
 def fetch_yahoo_splits(tickers: list, min_dt: pd.Timestamp) -> list:
@@ -612,7 +671,7 @@ def main():
     guncel_dolar = round(float(usd_series.iloc[-1]), 4)
     guncel_gr_altin = round(float(gram_altin_series.iloc[-1]), 2)
 
-    # Bölünmeler: hisse listesi her çalıştırmada tüm işlemlerden (ekstre + manuel) türetilir
+    # Bölünmeler & Temettüler: hisse listesi her çalıştırmada tüm işlemlerden (ekstre + manuel) türetilir
     stock_mask = (~df["ISLEM_TIPI"].str.contains("FON", na=False)) & (
         ~df["HISSE"].apply(lambda h: is_ruchan(h, all_ticker_set))
     )
@@ -620,7 +679,7 @@ def main():
     uyarilar = []
 
     manual_splits = load_manual_splits()
-    isy_splits, isy_ok = fetch_isy_splits(stock_tickers)
+    isy_splits, isy_dividends, isy_ok = fetch_isy_data(stock_tickers, today_dt)
     yahoo_splits = fetch_yahoo_splits(stock_tickers, df["TARIH_DT"].min())
     bolunmeler = merge_splits(manual_splits, RESMI_BOLUNMELER_VARSAYILAN, isy_splits,
                               yahoo_splits, set(stock_tickers), isy_ok, uyarilar)
@@ -628,6 +687,10 @@ def main():
     splits_by_ticker = {}
     for sp in bolunmeler:
         splits_by_ticker.setdefault(sp["hisse"], []).append((pd.Timestamp(sp["tarih"]), float(sp["oran"])))
+
+    divs_by_ticker = {}
+    for dv in isy_dividends:
+        divs_by_ticker.setdefault(dv["hisse"], []).append(dv)
 
     ref_price_cache = {}
     kayitlar = []
@@ -669,7 +732,7 @@ def main():
         # Pozisyon maliyetine giren tutar (İş Yatırım: komisyonsuz) ve TL/USD/altın karşılıkları
         maliyet_tutari = round(float(maliyet_bazi(kurum, tip, lot_ham, fiyat_ham, toplam_tl)), 2)
         komisyon = round(max(toplam_tl - maliyet_tutari, 0.0), 2) if tip == "ALIŞ" else 0.0
-        maliyete_etki = 0 if (temettu_mu and (hisse, row["TARIH_ISO"]) in TEMETTU_MALIYETE_ETKISIZ) else 1
+        maliyete_etki = 0 if (temettu_mu and is_temettu_etkisiz(hisse, row["TARIH_ISO"])) else 1
 
         kayitlar.append({
             "tarih": row["TARIH_ISO"],
@@ -694,6 +757,84 @@ def main():
             "kaynak": str(row["KAYNAK"]),
             "satir_no": int(row["SATIR_NO"]),
         })
+
+    # ==========================================
+    # OTOMATİK TEMETTÜ ÜRETİMİ (İş Yatırım verisinden)
+    # Ekstrede/CSV'de zaten kayıtlı (±10 gün) temettüler atlanır; eksik olanlar otomatik eklenir.
+    # ==========================================
+    oto_temettu_sayisi = 0
+    by_kh = {}
+    for k in kayitlar:
+        by_kh.setdefault((k["araci_kurum"], k["hisse"]), []).append(k)
+
+    for (kurum, hisse), rows in by_kh.items():
+        if hisse not in divs_by_ticker:
+            continue
+        if any("FON" in r["islem_tipi"] for r in rows) or is_ruchan(hisse, all_ticker_set):
+            continue
+
+        mevcut_tem_tarihler = [pd.Timestamp(r["tarih"]) for r in rows if r["islem_tipi"] == "TEMETTÜ"]
+        trade_rows = [r for r in rows if r["islem_tipi"] != "TEMETTÜ"]
+
+        for dv in divs_by_ticker[hisse]:
+            d_dt = pd.Timestamp(dv["tarih"])
+            if d_dt < min_dt or d_dt > today_dt:
+                continue
+            # Ekstrede/CSV'de aynı döneme ait temettü zaten varsa mükerrer ekleme
+            if any(abs((d_dt - mt).days) <= 10 for mt in mevcut_tem_tarihler):
+                continue
+
+            # Temettü dağıtım tarihinden ÖNCE (tarih < dağıtım tarihi) elde bulunan bölünmeli lot
+            adj_lot_before = 0.0
+            for r in trade_rows:
+                if r["tarih"] < dv["tarih"]:
+                    sign = -1.0 if "SATIŞ" in r["islem_tipi"] else 1.0
+                    adj_lot_before += float(r["lot"]) * sign
+            if adj_lot_before <= 0.005:
+                continue
+
+            # Dağıtım tarihinden SONRA gerçekleşen bölünmeleri geri alarak o günkü gerçek lotu bul
+            future_mult = 1.0
+            for s_dt, s_ratio in splits_by_ticker.get(hisse, []):
+                if s_dt > d_dt:
+                    future_mult *= s_ratio
+            lot_at_ex = adj_lot_before / future_mult if future_mult > 0 else adj_lot_before
+
+            toplam_tl = round(lot_at_ex * float(dv["net_tl"]), 2)
+            if toplam_tl <= 0:
+                continue
+
+            lookup_dt = min(max(d_dt, full_idx[0]), full_idx[-1])
+            dolar_tl = round(float(usd_series.loc[lookup_dt]), 4)
+            gr_altin_tl = round(float(gram_altin_series.loc[lookup_dt]), 2)
+            maliyete_etki = 0 if is_temettu_etkisiz(hisse, dv["tarih"]) else 1
+
+            kayitlar.append({
+                "tarih": dv["tarih"],
+                "araci_kurum": kurum,
+                "hisse": hisse,
+                "islem_tipi": "TEMETTÜ",
+                "lot": 0,
+                "fiyat": 0,
+                "lot_ham": 0,
+                "fiyat_ham": 0,
+                "bolunme_carpani": 1.0,
+                "toplam_deger": toplam_tl,
+                "maliyet_tutari": toplam_tl,
+                "komisyon": 0.0,
+                "maliyete_etki": maliyete_etki,
+                "dolar_tl": dolar_tl,
+                "gr_altin_tl": gr_altin_tl,
+                "dolar_karsiligi": round(toplam_tl / dolar_tl, 2) if dolar_tl > 0 else 0,
+                "gr_altin_karsiligi": round(toplam_tl / gr_altin_tl, 4) if gr_altin_tl > 0 else 0,
+                "maliyet_dolar": round(toplam_tl / dolar_tl, 2) if dolar_tl > 0 else 0,
+                "maliyet_gr_altin": round(toplam_tl / gr_altin_tl, 4) if gr_altin_tl > 0 else 0,
+                "kaynak": "İş Yatırım (Oto)",
+                "satir_no": -1,
+            })
+            oto_temettu_sayisi += 1
+
+    kayitlar.sort(key=lambda x: (x["tarih"], x["araci_kurum"], x["hisse"]), reverse=True)
 
     # Kurum + Hisse bazlı mutabakat (lot + ortalama maliyet)
     resmi_map, resmi_maliyet_map = load_manual_mutabakat()
@@ -830,7 +971,8 @@ def main():
     for u in uyarilar:
         print("BÖLÜNME UYARISI:", u)
     print(
-        f"Başarılı: {len(kayitlar) - temettu_sayisi} işlem + {temettu_sayisi} temettü, {len(bolunmeler)} bölünme "
+        f"Başarılı: {len(kayitlar) - temettu_sayisi} işlem + {temettu_sayisi} temettü "
+        f"({oto_temettu_sayisi} İş Yatırım oto), {len(bolunmeler)} bölünme "
         f"(İş Yatırım: {len(isy_ok)} hisse), {len(guncel_fiyatlar)} güncel fiyat | "
         f"Lot mutabakatı: {tutan} tutan, {farkli} fark, {negatif} negatif, {bekleyen} bekleyen | "
         f"Maliyet mutabakatı: {mal_tutan} tutan, {mal_farkli} fark, {mal_bekleyen} bekleyen."
