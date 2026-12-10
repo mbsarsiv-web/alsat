@@ -388,6 +388,7 @@
     const OWNER = "mbsarsiv-web";
     const REPO = "alsat";
     const CSV_HEADER = "TARIH,ARACI_KURUM,HISSE,ISLEM_TIPI,LOT_SAYISI,FIYAT,TOPLAM_DEGER";
+    const KOD_ESLEME = { ENRYA: "ENERY" };
 
     let allData = [];
     let allSplits = [];
@@ -1270,7 +1271,10 @@
       return parseFloat(s) || 0;
     }
 
-    function cleanTicker(code) { return String(code || "").trim().toUpperCase().replace(/\.E$/, ""); }
+    function cleanTicker(code) {
+      const c = String(code || "").trim().toUpperCase().replace(/\.E$/, "");
+      return KOD_ESLEME[c] || c;
+    }
 
     const RE_HS = /^(\d{2})[./](\d{2})[./](\d{4})\s+Ref\s*=\s*\S+\s+(HA|HS)\s+([\d.,]+)\s*[xX×]\s*([\d.,]+)\s+([A-Z][A-Z0-9]{1,8})(?:\.E)?\b/;
     const RE_FON = /^([\d.,]+)\s+liradan\s+([\d.,]+)\s+pay\s+([A-Z][A-Z0-9]{1,8})\s*-/i;
