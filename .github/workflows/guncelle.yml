@@ -1,0 +1,38 @@
+name: Kurları Güncelle ve JSON Üret
+
+on:
+  push:
+    paths:
+      - "islemler.csv"
+      - "guncelle.py"
+      - ".github/workflows/guncelle.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu çek
+        uses: actions/checkout@v4
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Kütüphaneleri yükle
+        run: pip install --quiet pandas yfinance
+
+      - name: Dolar ve Gram Altın kurlarını işle
+        run: python guncelle.py
+
+      - name: veriler.json dosyasını kaydet
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add veriler.json
+          git diff --staged --quiet || git commit -m "Günlük Dolar ve Gram Altın kurları güncellendi"
+          git push
