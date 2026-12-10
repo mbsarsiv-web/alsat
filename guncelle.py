@@ -20,6 +20,20 @@ ISY_URL = (
 KOD_ESLEME = {"ENRYA": "ENERY"}
 
 # ==========================================
+# TEMETTÜ STOPAJ TAKVİMİ (Resmi Gazete kararlarına göre)
+# ==========================================
+# En yeni tarihten eskiye doğru sıralı: (Yürürlük Tarihi, Stopaj Oranı)
+# İleride stopaj oranı tekrar değişirse en başa tek satır eklemen yeterli.
+TEMETTU_STOPAJ_TAKVIMI = [
+    ("2024-12-22", 0.15),  # 22.12.2024 ve sonrası: %15
+    ("2021-12-22", 0.10),  # 22.12.2021 - 21.12.2024 arası: %10
+    ("2006-07-22", 0.15),  # 22.12.2021 öncesi: %15
+]
+
+# GYO ve stopajdan muaf diğer hisseler (%0 stopaj)
+STOPAJSIZ_HISSELER = set()
+
+# ==========================================
 # MALİYET KURALLARI (İş Yatırım "Ortalama Maliyet" ile birebir uyum)
 # ==========================================
 # İş Yatırım ekranındaki Ortalama Maliyet şöyle hesaplanır:
@@ -71,6 +85,17 @@ RESMI_ORT_MALIYET_VARSAYILAN = {
     ("İş Bankası", "TTRAK"): 688.261122,
     ("İş Bankası", "TUPRS"): 128.549274,
 }
+
+
+def temettu_stopaj_orani(hisse: str, dt: pd.Timestamp) -> float:
+    """Dağıtım tarihine ve hisse türüne göre geçerli temettü stopaj oranını döndürür."""
+    h = str(hisse).strip().upper()
+    if h in STOPAJSIZ_HISSELER or h.endswith("GYO"):
+        return 0.0
+    for baslangic, oran in TEMETTU_STOPAJ_TAKVIMI:
+        if dt >= pd.Timestamp(baslangic):
+            return float(oran)
+    return 0.15
 
 
 def is_ruchan(hisse: str, all_tickers: set) -> bool:
@@ -463,7 +488,8 @@ def _isy_post(hisse: str) -> list:
 
 
 def _isy_extract_splits_and_dividends(records: list, hisse: str, today_dt: pd.Timestamp, debug: dict):
-    """Tek İş Yatırım yanıtından hem bedelsiz bölünmeleri hem gerçekleşen nakit temettüleri çıkarır."""
+    """Tek İş Yatırım yanıtından hem bedelsiz bölünmeleri hem gerçekleşen nakit temettüleri çıkarır.
+    Stopaj oranları (22.12.2024 sonrası %15, öncesi %10, GYO %0) otomatik uygulanır."""
     splits = []
     dividends = []
     seen_div_dates = set()
@@ -516,15 +542,21 @@ def _isy_extract_splits_and_dividends(records: list, hisse: str, today_dt: pd.Ti
                 elif "HISSE_BASI" in k or ("NAKIT" in k and "HISSE" in k):
                     hisse_basi = max(hisse_basi, _isy_num(v))
 
+            stopaj = temettu_stopaj_orani(hisse, dt)
             net_tl = 0.0
             brut_tl = 0.0
             if net_oran > 0:
                 net_tl = net_oran / 100.0
-                brut_tl = (brut_oran / 100.0) if brut_oran > 0 else (hisse_basi if hisse_basi > 0 else net_tl)
+                if brut_oran > 0:
+                    brut_tl = brut_oran / 100.0
+                elif hisse_basi > 0:
+                    brut_tl = hisse_basi
+                else:
+                    brut_tl = net_tl / (1.0 - stopaj) if stopaj < 1.0 else net_tl
+                if brut_tl > 0 and net_tl <= brut_tl:
+                    stopaj = round(1.0 - (net_tl / brut_tl), 4)
             elif brut_oran > 0 or hisse_basi > 0:
                 brut_tl = (brut_oran / 100.0) if brut_oran > 0 else hisse_basi
-                # 22.12.2024 sonrası temettü stopajı %15, öncesi %10
-                stopaj = 0.15 if dt >= pd.Timestamp("2024-12-22") else 0.10
                 net_tl = brut_tl * (1.0 - stopaj)
 
             if net_tl > 0 and dt_iso not in seen_div_dates:
@@ -534,6 +566,7 @@ def _isy_extract_splits_and_dividends(records: list, hisse: str, today_dt: pd.Ti
                     "tarih": dt_iso,
                     "net_tl": round(net_tl, 6),
                     "brut_tl": round(brut_tl, 6),
+                    "stopaj_yuzde": round(stopaj * 100.0, 2),
                     "kaynak": "İş Yatırım",
                 })
 
@@ -790,6 +823,7 @@ def main():
         maliyet_tutari = round(float(maliyet_bazi(kurum, tip, lot_ham, fiyat_ham, toplam_tl)), 2)
         komisyon = round(max(toplam_tl - maliyet_tutari, 0.0), 2) if tip == "ALIŞ" else 0.0
         maliyete_etki = 0 if (temettu_mu and is_temettu_etkisiz(hisse, row["TARIH_ISO"])) else 1
+        stopaj_yuzde = round(temettu_stopaj_orani(hisse, dt) * 100.0, 2) if temettu_mu else 0.0
 
         kayitlar.append({
             "tarih": row["TARIH_ISO"],
@@ -805,6 +839,7 @@ def main():
             "maliyet_tutari": maliyet_tutari,
             "komisyon": komisyon,
             "maliyete_etki": maliyete_etki,
+            "stopaj_yuzde": stopaj_yuzde,
             "dolar_tl": dolar_tl,
             "gr_altin_tl": gr_altin_tl,
             "dolar_karsiligi": round(toplam_tl / dolar_tl, 2) if dolar_tl > 0 else 0,
@@ -816,7 +851,7 @@ def main():
         })
 
     # ==========================================
-    # OTOMATİK TEMETTÜ ÜRETİMİ (İş Yatırım verisinden)
+    # OTOMATİK TEMETTÜ ÜRETİMİ (İş Yatırım verisinden, stopaj düşülmüş net tutar)
     # Ekstrede/CSV'de zaten kayıtlı (±10 gün) temettüler atlanır; eksik olanlar otomatik eklenir.
     # ==========================================
     oto_temettu_sayisi = 0
@@ -865,6 +900,7 @@ def main():
             dolar_tl = round(float(usd_series.loc[lookup_dt]), 4)
             gr_altin_tl = round(float(gram_altin_series.loc[lookup_dt]), 2)
             maliyete_etki = 0 if is_temettu_etkisiz(hisse, dv["tarih"]) else 1
+            stopaj_yuzde = float(dv.get("stopaj_yuzde", round(temettu_stopaj_orani(hisse, d_dt) * 100.0, 2)))
 
             kayitlar.append({
                 "tarih": dv["tarih"],
@@ -880,6 +916,7 @@ def main():
                 "maliyet_tutari": toplam_tl,
                 "komisyon": 0.0,
                 "maliyete_etki": maliyete_etki,
+                "stopaj_yuzde": stopaj_yuzde,
                 "dolar_tl": dolar_tl,
                 "gr_altin_tl": gr_altin_tl,
                 "dolar_karsiligi": round(toplam_tl / dolar_tl, 2) if dolar_tl > 0 else 0,
