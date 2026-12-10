@@ -321,7 +321,7 @@
         <button class="btn btn-sm" id="btnCloseSingle" type="button">✕</button>
       </div>
       <div class="modal-body">
-        <div class="hint">Lot ve fiyatı işlemi yaptığın gün kurum ekranında gördüğün <b>ham</b> haliyle gir. Bölünme düzeltmesini sistem otomatik yapar.</div>
+        <div class="hint">Lot ve fiyatı işlemi yaptığın gün kurum ekranında gördüğün <b>ham</b> haliyle gir. Bölünme ve temettü düzeltmelerini sistem otomatik yapar.</div>
         <div class="form-grid">
           <div class="field"><label>Tarih</label><input type="date" id="inTarih" /></div>
           <div class="field">
@@ -1575,7 +1575,7 @@
           // Mükerrer koruması: başka bir dosyada zaten bulunan işlemleri atla (temettülerde tutar da anahtara dahil)
           const digerler = allData.filter(r => r.kaynak !== targetPath);
           const keyOf = (t, k, h, tip, lot, fiyat, toplam) =>
-            [t, k, h, tip, Number(lot).toFixed(4), Number(fiyat).toFixed(4), tip === "TEMETTÜ" ? Number(toplam).toFixed(2) : ""].join("|");
+            [t, k, h, tip, Number(lot).toFixed(4), Number(fiyat).toFixed(2), tip === "TEMETTÜ" ? Number(toplam).toFixed(2) : ""].join("|");
           const mevcut = new Set(digerler.map(r => keyOf(r.tarih, r.araci_kurum, r.hisse, r.islem_tipi, r.lot_ham ?? r.lot, r.fiyat_ham ?? r.fiyat, r.toplam_deger)));
           const yeniRows = rows.filter(r => !mevcut.has(keyOf(r.TARIH, r.ARACI_KURUM, r.HISSE, r.ISLEM_TIPI, r.LOT_SAYISI, r.FIYAT, r.TOPLAM_DEGER)));
           totalSkipped += rows.length - yeniRows.length;
