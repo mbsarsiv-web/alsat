@@ -4,6 +4,7 @@ import os
 import re
 import time
 import urllib.request
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 import pandas as pd
 import yfinance as yf
@@ -87,6 +88,59 @@ def is_temettu_etkisiz(hisse: str, tarih_iso: str) -> bool:
         if h == hisse and abs((dt - pd.Timestamp(t)).days) <= 5:
             return True
     return False
+
+
+def deduplicate_cross_file(df: pd.DataFrame):
+    """Farklı CSV dosyaları arasında çakışan kopyaları maksimum frekans mantığıyla otomatik eler.
+    - Aynı dosya içindeki gerçek çift emirler (ör. aynı gün aynı fiyattan 2 ayrı alış) korunur.
+    - Resmi ekstreler (islemler.csv ve diğer ekstreler) manuel_islemler.csv'ye göre önceliklidir;
+      manuel girilen bir işlemin resmi ekstresi sonradan yüklenirse ekstredeki kayıt tutulur,
+      manuel kopya otomatik elenir (fiyat 2 ondalığa yuvarlanarak binde bir kuruşluk takas farkı aşılır).
+    - Elenen her satır şeffaflık için loglanır."""
+    seen_total = Counter()
+    keep_indices = set()
+    dropped_log = []
+
+    def file_priority(p: str):
+        base = os.path.basename(p).lower()
+        if p == "islemler.csv":
+            return (0, p)
+        if base == "manuel_islemler.csv":
+            return (2, p)
+        return (1, p)
+
+    file_order = sorted(df["KAYNAK"].unique().tolist(), key=file_priority)
+
+    for kaynak in file_order:
+        sub = df[df["KAYNAK"] == kaynak]
+        file_counts = Counter()
+        for idx, row in sub.iterrows():
+            tip = row["ISLEM_TIPI"]
+            key = (
+                row["TARIH_ISO"],
+                row["ARACI_KURUM"],
+                row["HISSE"],
+                tip,
+                round(float(row["LOT_NUM"]), 4),
+                round(float(row["FIYAT_NUM"]), 2),
+                round(float(row["TOPLAM_NUM"]), 2) if tip == "TEMETTÜ" else 0.0,
+            )
+            occ = file_counts[key]
+            file_counts[key] += 1
+            if occ >= seen_total[key]:
+                keep_indices.add(idx)
+            else:
+                dropped_log.append(
+                    f"{row['TARIH_ISO']} {row['ARACI_KURUM']} {row['HISSE']} "
+                    f"{tip} {row['LOT_NUM']} lot @ {row['FIYAT_NUM']} "
+                    f"({row['TOPLAM_NUM']} TL) [{kaynak}]"
+                )
+        for k, cnt in file_counts.items():
+            if cnt > seen_total[k]:
+                seen_total[k] = cnt
+
+    filtered_df = df.loc[df.index.isin(keep_indices)].reset_index(drop=True)
+    return filtered_df, dropped_log
 
 
 def get_close_series(ticker: str, start_str: str, end_str: str) -> pd.Series:
@@ -649,6 +703,9 @@ def main():
     else:
         df["TOPLAM_NUM"] = df["LOT_NUM"] * df["FIYAT_NUM"]
 
+    # Dosyalar arası çakışan kopyaları otomatik temizle (aynı dosya içi çift emirler korunur)
+    df, dropped_log = deduplicate_cross_file(df)
+
     df = df.sort_values(
         by=["TARIH_DT", "ARACI_KURUM", "HISSE", "SATIR_NO"],
         ascending=[False, True, True, True],
@@ -968,11 +1025,13 @@ def main():
     with open("veriler.json", "w", encoding="utf-8") as f:
         json.dump(cikti, f, ensure_ascii=False, separators=(",", ":"))
 
+    for d in dropped_log:
+        print("MÜKERRER ELENDİ:", d)
     for u in uyarilar:
         print("BÖLÜNME UYARISI:", u)
     print(
         f"Başarılı: {len(kayitlar) - temettu_sayisi} işlem + {temettu_sayisi} temettü "
-        f"({oto_temettu_sayisi} İş Yatırım oto), {len(bolunmeler)} bölünme "
+        f"({oto_temettu_sayisi} İş Yatırım oto, {len(dropped_log)} mükerrer elendi), {len(bolunmeler)} bölünme "
         f"(İş Yatırım: {len(isy_ok)} hisse), {len(guncel_fiyatlar)} güncel fiyat | "
         f"Lot mutabakatı: {tutan} tutan, {farkli} fark, {negatif} negatif, {bekleyen} bekleyen | "
         f"Maliyet mutabakatı: {mal_tutan} tutan, {mal_farkli} fark, {mal_bekleyen} bekleyen."
