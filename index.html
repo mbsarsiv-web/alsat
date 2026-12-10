@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Al-Sat İşlem & Kur Takip</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #1e293b;
+      --border: #263248;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --buy: #22c55e;
+      --buy-bg: rgba(34, 197, 94, 0.14);
+      --sell: #ef4444;
+      --sell-bg: rgba(239, 68, 68, 0.14);
+      --ipo: #38bdf8;
+      --ipo-bg: rgba(56, 189, 248, 0.15);
+      --fund: #f59e0b;
+      --fund-bg: rgba(245, 158, 11, 0.15);
+      --accent: #3b82f6;
+      --gold: #fbbf24;
+      --usd: #4ade80;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Google Sans Text', 'Inter', system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      padding: 10px 14px;
+      gap: 10px;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+    }
+
+    .brand small {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(120px, 1fr));
+      gap: 8px;
+      flex: 1;
+      max-width: 760px;
+    }
+
+    .kpi {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+    }
+
+    .kpi-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .kpi-val {
+      font-size: 15px;
+      font-weight: 800;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-sub {
+      font-size: 10px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .filters {
+      display: grid;
+      grid-template-columns: 1.5fr repeat(4, 1fr) auto;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .filters input, .filters select, .filters button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .filters input:focus, .filters select:focus {
+      border-color: var(--accent);
+    }
+
+    .filters button {
+      background: var(--panel-2);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .filters button:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .table-wrap {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+    }
+
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: #162033;
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      padding: 11px 10px;
+      border-bottom: 2px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+      text-align: left;
+    }
+
+    thead th.num, tbody td.num {
+      text-align: right;
+    }
+
+    thead th:hover { color: #ffffff; }
+
+    tbody tr {
+      border-bottom: 1px solid rgba(38, 50, 72, 0.7);
+      transition: background 0.12s;
+    }
+
+    tbody tr:nth-child(even) { background: rgba(30, 41, 59, 0.28); }
+    tbody tr:hover { background: rgba(59, 130, 246, 0.15); }
+
+    tbody td {
+      padding: 8px 10px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+    }
+
+    .b-alis { color: var(--buy); background: var(--buy-bg); }
+    .b-satis { color: var(--sell); background: var(--sell-bg); }
+    .b-ipo { color: var(--ipo); background: var(--ipo-bg); }
+    .b-fon { color: var(--fund); background: var(--fund-bg); }
+
+    .kurum-is { color: #60a5fa; }
+    .kurum-oyak { color: #c084fc; }
+    .hisse-kod { font-weight: 800; color: #ffffff; }
+    .usd-col { color: var(--usd); font-weight: 700; }
+    .gold-col { color: var(--gold); font-weight: 700; }
+
+    .sub-eq {
+      display: block;
+      font-size: 10px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .status {
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    @media (max-width: 900px) {
+      .kpis { grid-template-columns: repeat(2, 1fr); }
+      .filters { grid-template-columns: repeat(2, 1fr); }
+      .app { padding: 8px; gap: 8px; }
+      tbody td, thead th { padding: 7px 6px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <h1>AL-SAT İŞLEM & KUR TAKİP</h1>
+        <small id="metaInfo">Veriler yükleniyor...</small>
+      </div>
+      <div class="kpis">
+        <div class="kpi">
+          <div class="kpi-label">Görünen İşlem</div>
+          <div class="kpi-val" id="kpiCount">-</div>
+          <div class="kpi-sub" id="kpiDateRange">-</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Toplam Alış (TL)</div>
+          <div class="kpi-val" style="color:var(--buy)" id="kpiBuy">-</div>
+          <div class="kpi-sub" id="kpiBuyEq">-</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Toplam Satış (TL)</div>
+          <div class="kpi-val" style="color:var(--sell)" id="kpiSell">-</div>
+          <div class="kpi-sub" id="kpiSellEq">-</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Net Yatırım (Alış-Satış)</div>
+          <div class="kpi-val" id="kpiNet">-</div>
+          <div class="kpi-sub" id="kpiNetEq">-</div>
+        </div>
+      </div>
+    </header>
+
+    <section class="filters">
+      <input type="text" id="fSearch" placeholder="Hisse veya tarih ara (ör. FROTO)..." />
+      <select id="fKurum"><option value="">Tüm Kurumlar</option></select>
+      <select id="fHisse"><option value="">Tüm Hisseler</option></select>
+      <select id="fTip"><option value="">Tüm İşlemler</option></select>
+      <select id="fYil"><option value="">Tüm Yıllar</option></select>
+      <button id="btnReset" type="button">Sıfırla</button>
+    </section>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th data-col="tarih">TARİH ▼</th>
+            <th data-col="araci_kurum">ARACI KURUM</th>
+            <th data-col="hisse">HİSSE</th>
+            <th data-col="islem_tipi">İŞLEM</th>
+            <th data-col="lot" class="num">LOT SAYISI</th>
+            <th data-col="fiyat" class="num">ALIŞ/SATIŞ FİYATI</th>
+            <th data-col="toplam_deger" class="num">TOPLAM DEĞER (TL)</th>
+            <th data-col="dolar_tl" class="num">DOLAR (TL)</th>
+            <th data-col="gr_altin_tl" class="num">GR ALTIN (TL)</th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="9" class="status">Veriler yükleniyor...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    let allData = [];
+    let sortCol = "tarih";
+    let sortDir = -1;
+
+    const fmtTL = (n, d = 2) => Number(n).toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
+    const fmtDate = (iso) => {
+      const [y, m, d] = iso.split("-");
+      return `${d}.${m}.${y}`;
+    };
+
+    function badgeClass(tip) {
+      if (tip === "ALIŞ") return "b-alis";
+      if (tip === "SATIŞ") return "b-satis";
+      if (tip === "HALKA ARZ") return "b-ipo";
+      return "b-fon";
+    }
+
+    function fillSelect(id, values, label) {
+      const el = document.getElementById(id);
+      el.innerHTML = `<option value="">${label}</option>` +
+        values.map(v => `<option value="${v}">${v}</option>`).join("");
+    }
+
+    function render() {
+      const q = document.getElementById("fSearch").value.trim().toUpperCase();
+      const kurum = document.getElementById("fKurum").value;
+      const hisse = document.getElementById("fHisse").value;
+      const tip = document.getElementById("fTip").value;
+      const yil = document.getElementById("fYil").value;
+
+      let rows = allData.filter(r => {
+        if (kurum && r.araci_kurum !== kurum) return false;
+        if (hisse && r.hisse !== hisse) return false;
+        if (tip && r.islem_tipi !== tip) return false;
+        if (yil && !r.tarih.startsWith(yil)) return false;
+        if (q && !r.hisse.includes(q) && !fmtDate(r.tarih).includes(q) && !r.araci_kurum.toUpperCase().includes(q)) return false;
+        return true;
+      });
+
+      rows.sort((a, b) => {
+        let va = a[sortCol], vb = b[sortCol];
+        if (typeof va === "string") return va.localeCompare(vb, "tr") * sortDir;
+        return (va - vb) * sortDir;
+      });
+
+      let buyTL = 0, sellTL = 0, buyUsd = 0, sellUsd = 0, buyGr = 0, sellGr = 0;
+      for (const r of rows) {
+        if (r.islem_tipi === "SATIŞ" || r.islem_tipi === "FON SATIŞ") {
+          sellTL += r.toplam_deger;
+          sellUsd += r.dolar_karsiligi;
+          sellGr += r.gr_altin_karsiligi;
+        } else {
+          buyTL += r.toplam_deger;
+          buyUsd += r.dolar_karsiligi;
+          buyGr += r.gr_altin_karsiligi;
+        }
+      }
+
+      document.getElementById("kpiCount").textContent = rows.length.toLocaleString("tr-TR");
+      if (rows.length > 0) {
+        const dates = rows.map(r => r.tarih).sort();
+        document.getElementById("kpiDateRange").textContent = `${fmtDate(dates[0])} – ${fmtDate(dates[dates.length - 1])}`;
+      } else {
+        document.getElementById("kpiDateRange").textContent = "-";
+      }
+      document.getElementById("kpiBuy").textContent = `${fmtTL(buyTL)} ₺`;
+      document.getElementById("kpiBuyEq").textContent = `$${fmtTL(buyUsd)} • ${fmtTL(buyGr, 2)} gr`;
+      document.getElementById("kpiSell").textContent = `${fmtTL(sellTL)} ₺`;
+      document.getElementById("kpiSellEq").textContent = `$${fmtTL(sellUsd)} • ${fmtTL(sellGr, 2)} gr`;
+      document.getElementById("kpiNet").textContent = `${fmtTL(buyTL - sellTL)} ₺`;
+      document.getElementById("kpiNetEq").textContent = `$${fmtTL(buyUsd - sellUsd)} • ${fmtTL(buyGr - sellGr, 2)} gr`;
+
+      const tbody = document.getElementById("tbody");
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="status">Filtreye uyan işlem bulunamadı.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => `
+        <tr>
+          <td>${fmtDate(r.tarih)}</td>
+          <td class="${r.araci_kurum === 'İş Bankası' ? 'kurum-is' : 'kurum-oyak'}">${r.araci_kurum}</td>
+          <td class="hisse-kod">${r.hisse}</td>
+          <td><span class="badge ${badgeClass(r.islem_tipi)}">${r.islem_tipi}</span></td>
+          <td class="num">${fmtTL(r.lot, Number.isInteger(r.lot) ? 0 : 2)}</td>
+          <td class="num">${fmtTL(r.fiyat, r.fiyat < 1 ? 4 : 2)} ₺</td>
+          <td class="num">${fmtTL(r.toplam_deger)} ₺</td>
+          <td class="num usd-col">
+            ${fmtTL(r.dolar_tl, 2)} ₺
+            <span class="sub-eq">${fmtTL(r.dolar_karsiligi, 2)} $</span>
+          </td>
+          <td class="num gold-col">
+            ${fmtTL(r.gr_altin_tl, 2)} ₺
+            <span class="sub-eq">${fmtTL(r.gr_altin_karsiligi, 2)} gr</span>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    async function init() {
+      try {
+        const res = await fetch(`./veriler.json?v=${Date.now()}`);
+        if (!res.ok) throw new Error("veriler.json bulunamadı");
+        const json = await res.json();
+        allData = json.islemler || [];
+        document.getElementById("metaInfo").textContent =
+          `Son Güncelleme: ${json.son_guncelleme} • Toplam ${json.toplam_islem} kayıt`;
+
+        fillSelect("fKurum", [...new Set(allData.map(r => r.araci_kurum))].sort(), "Tüm Kurumlar");
+        fillSelect("fHisse", [...new Set(allData.map(r => r.hisse))].sort(), "Tüm Hisseler");
+        fillSelect("fTip", [...new Set(allData.map(r => r.islem_tipi))].sort(), "Tüm İşlemler");
+        fillSelect("fYil", [...new Set(allData.map(r => r.tarih.slice(0, 4)))].sort().reverse(), "Tüm Yıllar");
+
+        render();
+      } catch (err) {
+        document.getElementById("metaInfo").textContent = "Hata";
+        document.getElementById("tbody").innerHTML =
+          `<tr><td colspan="9" class="status">veriler.json okunamadı. Sayfayı yenileyin veya Actions sekmesini kontrol edin.</td></tr>`;
+      }
+    }
+
+    ["fSearch", "fKurum", "fHisse", "fTip", "fYil"].forEach(id => {
+      document.getElementById(id).addEventListener("input", render);
+      document.getElementById(id).addEventListener("change", render);
+    });
+
+    document.getElementById("btnReset").addEventListener("click", () => {
+      ["fSearch", "fKurum", "fHisse", "fTip", "fYil"].forEach(id => document.getElementById(id).value = "");
+      render();
+    });
+
+    document.querySelectorAll("thead th[data-col]").forEach(th => {
+      th.addEventListener("click", () => {
+        const col = th.dataset.col;
+        if (sortCol === col) sortDir *= -1;
+        else { sortCol = col; sortDir = col === "tarih" ? -1 : 1; }
+        document.querySelectorAll("thead th[data-col]").forEach(x => {
+          x.textContent = x.textContent.replace(/ [▲▼]$/, "");
+        });
+        th.textContent += sortDir === -1 ? " ▼" : " ▲";
+        render();
+      });
+    });
+
+    init();
+  </script>
+</body>
+</html>
