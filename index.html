@@ -56,8 +56,9 @@
     .view-section.active{display:flex}
     .filters{display:grid;grid-template-columns:1.5fr repeat(4,1fr) auto;gap:6px;flex-shrink:0}
     .filters-port{display:grid;grid-template-columns:1.5fr repeat(3,1fr) auto;gap:6px;flex-shrink:0}
-    .filters input,.filters select,.filters-port input,.filters-port select{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;font-weight:600;outline:none}
-    .filters input:focus,.filters select:focus,.filters-port input:focus,.filters-port select:focus{border-color:var(--accent)}
+    .filters-stats{display:grid;grid-template-columns:repeat(4,1fr) auto;gap:6px;flex-shrink:0}
+    .filters input,.filters select,.filters-port input,.filters-port select,.filters-stats select{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;font-weight:600;outline:none}
+    .filters input:focus,.filters select:focus,.filters-port input:focus,.filters-port select:focus,.filters-stats select:focus{border-color:var(--accent)}
     .table-wrap{flex:1;min-height:0;overflow:auto;background:var(--panel);border:1px solid var(--border);border-radius:10px}
     table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
     thead th{position:sticky;top:0;z-index:5;background:#162033;color:#cbd5e1;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;padding:9px;border-bottom:2px solid var(--border);cursor:pointer;user-select:none;white-space:nowrap;text-align:left}
@@ -81,12 +82,16 @@
     .hisse-link:hover{color:#60a5fa;text-decoration:underline}
     .usd-col{color:var(--usd);font-weight:700}
     .gold-col{color:var(--gold);font-weight:700}
+    .div-col{color:var(--div);font-weight:700}
     .pos{color:var(--buy);font-weight:800}.neg{color:var(--sell);font-weight:800}.neu{color:var(--muted);font-weight:700}
     .sub-eq{display:block;font-size:10px;color:var(--muted);font-weight:600}
     .sub-div{display:block;font-size:10px;color:var(--div);font-weight:700}
     .weight-wrap{display:inline-flex;flex-direction:column;align-items:flex-end;gap:3px;min-width:58px}
     .weight-bar{width:54px;height:4px;background:#1e293b;border-radius:99px;overflow:hidden}
     .weight-fill{height:100%;background:linear-gradient(90deg,#3b82f6,#38bdf8);border-radius:99px}
+    .stat-bar-wrap{display:inline-flex;flex-direction:column;align-items:flex-end;gap:3px;min-width:100px}
+    .stat-bar{width:96px;height:4px;background:#1e293b;border-radius:99px;overflow:hidden}
+    .stat-fill{height:100%;background:linear-gradient(90deg,#22c55e,#38bdf8);border-radius:99px}
     .status{padding:40px 20px;text-align:center;color:var(--muted);font-weight:600}
     .drop-overlay{position:fixed;inset:0;background:rgba(11,17,32,.88);border:3px dashed #22c55e;z-index:300;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;pointer-events:none}
     .drop-overlay.show{display:flex}
@@ -107,7 +112,7 @@
     .hint{font-size:12px;color:#cbd5e1;line-height:1.5;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.35);border-radius:8px;padding:10px}
     @media (max-width:960px){
       .kpis{grid-template-columns:repeat(2,1fr)}
-      .filters,.filters-port{grid-template-columns:repeat(2,1fr)}
+      .filters,.filters-port,.filters-stats{grid-template-columns:repeat(2,1fr)}
       .form-grid{grid-template-columns:1fr}
       .app{padding:6px;gap:5px}
       tbody td,thead th,tfoot td{padding:7px 6px;font-size:12px}
@@ -131,6 +136,7 @@
       <div class="nav-tabs">
         <button class="nav-tab active" data-view="viewPortfolio" type="button">📊 Portföy Özeti</button>
         <button class="nav-tab" data-view="viewLedger" type="button">📋 İşlem Geçmişi</button>
+        <button class="nav-tab" data-view="viewStats" type="button">📈 İstatistikler</button>
       </div>
       <div class="top-right">
         <div class="rate-strip" id="rateStrip">
@@ -182,8 +188,8 @@
           <option value="TUMU">Tümü (Hisse + Fon)</option>
         </select>
         <select id="pDurum">
-          <option value="ACIK">Sadece Eldekiler (Lot &gt; 0)</option>
-          <option value="TUMU">Kapalı Pozisyonları da Göster</option>
+          <option value="ACIK">Sadece Eldekiler (Lot ≥ 1)</option>
+          <option value="TUMU">Kapalı &amp; Küsüratları da Göster</option>
         </select>
         <button class="btn" id="btnPortReset" type="button">Sıfırla</button>
       </div>
@@ -210,7 +216,7 @@
 
     <section class="view-section" id="viewLedger">
       <div class="filters">
-        <input type="text" id="fSearch" placeholder="Hisse veya tarih ara (ör. FROTO, 2025, 2027)..." />
+        <input type="text" id="fSearch" placeholder="Hisse veya tarih ara (ör. FROTO, 2025, 2026-11)..." />
         <select id="fKurum"><option value="">Tüm Kurumlar</option></select>
         <select id="fHisse"><option value="">Tüm Hisseler</option></select>
         <select id="fTip"><option value="">Tüm İşlemler</option></select>
@@ -234,6 +240,41 @@
             </tr>
           </thead>
           <tbody id="tbody"><tr><td colspan="10" class="status">Veriler yükleniyor...</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="view-section" id="viewStats">
+      <div class="filters-stats">
+        <select id="sKurum"><option value="">Tüm Kurumlar (Birleşik)</option></select>
+        <select id="sTur">
+          <option value="HİSSE">Sadece Hisseler</option>
+          <option value="FON">Sadece Fonlar</option>
+          <option value="TUMU">Tümü (Hisse + Fon)</option>
+        </select>
+        <select id="sYil"><option value="">Tüm Yıllar</option></select>
+        <select id="sGrup">
+          <option value="AY">Aylık Döküm</option>
+          <option value="YIL">Yıllık Özet</option>
+        </select>
+        <button class="btn" id="btnStatsReset" type="button">Sıfırla</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-scol="donem">DÖNEM ▼</th>
+              <th data-scol="islem_sayisi" class="num">İŞLEM ADEDİ</th>
+              <th data-scol="alis_tl" class="num">TOPLAM ALIŞ (TL)</th>
+              <th data-scol="satis_tl" class="num">TOPLAM SATIŞ (TL)</th>
+              <th data-scol="net_tl" class="num">NET YATIRIM (TL)</th>
+              <th data-scol="temettu_tl" class="num">TEMETTÜ (TL)</th>
+              <th data-scol="ort_tl" class="num" id="thStatOrt">İŞLEM BAŞI ORT.</th>
+              <th data-scol="kumulatif_tl" class="num">KÜMÜLATİF NET (TL)</th>
+            </tr>
+          </thead>
+          <tbody id="statsTbody"><tr><td colspan="8" class="status">İstatistikler hesaplanıyor...</td></tr></tbody>
+          <tfoot id="statsTfoot"></tfoot>
         </table>
       </div>
     </section>
@@ -314,6 +355,7 @@
     const REPO = "alsat";
     const CSV_HEADER = "TARIH,ARACI_KURUM,HISSE,ISLEM_TIPI,LOT_SAYISI,FIYAT,TOPLAM_DEGER";
     const KOD_ESLEME = { ENRYA: "ENERY" };
+    const AY_ADLARI = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
 
     let allData = [];
     let allSplits = [];
@@ -326,6 +368,8 @@
     let sortDir = -1;
     let pSortCol = "maliyet_tl";
     let pSortDir = -1;
+    let sSortCol = "donem";
+    let sSortDir = -1;
     let pendingAction = null;
 
     const fmtTL = (n, d = 2) => Number(n).toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -337,6 +381,13 @@
       if (!iso || !iso.includes("-")) return iso || "-";
       const [y, m, d] = iso.split("-");
       return `${d}.${m}.${y}`;
+    };
+    const fmtDonem = (key) => {
+      if (!key) return "-";
+      if (key.length === 4) return key;
+      const [y, m] = key.split("-");
+      const idx = parseInt(m, 10) - 1;
+      return `${AY_ADLARI[idx] || m} ${y}`;
     };
     const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     const getToken = () => localStorage.getItem("alsat_token") || "";
@@ -491,11 +542,14 @@
       document.getElementById("curGold").textContent = guncelGrAltin ? `${fmtTL(guncelGrAltin, 2)} ₺` : "-";
 
       const kurumlar = [...new Set(allData.map(r => r.araci_kurum))].sort();
+      const yillar = [...new Set(allData.map(r => r.tarih.slice(0, 4)))].sort().reverse();
       fillSelect("fKurum", kurumlar, "Tüm Kurumlar");
       fillSelect("pKurum", kurumlar, "Tüm Kurumlar (Birleşik)");
+      fillSelect("sKurum", kurumlar, "Tüm Kurumlar (Birleşik)");
       fillSelect("fHisse", [...new Set(allData.map(r => r.hisse))].sort(), "Tüm Hisseler");
       fillSelect("fTip", [...new Set(allData.map(r => r.islem_tipi))].sort(), "Tüm İşlemler");
-      fillSelect("fYil", [...new Set(allData.map(r => r.tarih.slice(0, 4)))].sort().reverse(), "Tüm Yıllar");
+      fillSelect("fYil", yillar, "Tüm Yıllar");
+      fillSelect("sYil", yillar, "Tüm Yıllar");
 
       renderActiveView();
     }
@@ -515,7 +569,8 @@
 
     function renderActiveView() {
       if (activeView === "viewPortfolio") renderPortfolio();
-      else renderLedger();
+      else if (activeView === "viewLedger") renderLedger();
+      else renderStats();
     }
 
     // ==========================================
@@ -662,7 +717,8 @@
       let rows = allRows.filter(r => {
         if (tur === "HİSSE" && r.tur !== "HİSSE") return false;
         if (tur === "FON" && r.tur !== "FON") return false;
-        if (durum === "ACIK" && r.lot <= 0.005) return false;
+        // 1 lotun altındaki (bölünme artığı vb.) hisseleri aktif portföy tablosundan gizle
+        if (durum === "ACIK" && r.lot < 1) return false;
         if (q && !r.hisse.includes(q)) return false;
         return true;
       });
@@ -777,8 +833,24 @@
     }
 
     window.jumpToTicker = function (hisse) {
+      document.getElementById("fSearch").value = "";
+      document.getElementById("fYil").value = "";
       document.getElementById("fHisse").value = hisse;
       document.getElementById("fKurum").value = document.getElementById("pKurum").value;
+      switchMainView("viewLedger");
+    };
+
+    window.jumpToPeriod = function (donem) {
+      document.getElementById("fHisse").value = "";
+      document.getElementById("fTip").value = "";
+      document.getElementById("fKurum").value = document.getElementById("sKurum").value;
+      if (donem.length === 4) {
+        document.getElementById("fYil").value = donem;
+        document.getElementById("fSearch").value = "";
+      } else {
+        document.getElementById("fYil").value = "";
+        document.getElementById("fSearch").value = donem;
+      }
       switchMainView("viewLedger");
     };
 
@@ -863,6 +935,231 @@
       }).join("");
     }
 
+    // ==========================================
+    // İSTATİSTİKLER (AYLIK / YILLIK YATIRIM ANALİZİ)
+    // ==========================================
+    function monthSpanCount(firstYm, lastYm) {
+      if (!firstYm || !lastYm) return 0;
+      const [y1, m1] = firstYm.split("-").map(Number);
+      const [y2, m2] = lastYm.split("-").map(Number);
+      return Math.max(1, (y2 - y1) * 12 + (m2 - m1) + 1);
+    }
+
+    function renderStats() {
+      const kurum = document.getElementById("sKurum").value;
+      const tur = document.getElementById("sTur").value;
+      const yil = document.getElementById("sYil").value;
+      const grup = document.getElementById("sGrup").value;
+
+      document.getElementById("thStatOrt").textContent =
+        (grup === "YIL" ? "AYLIK ORT. ALIŞ" : "İŞLEM BAŞI ORT.") + (sSortCol === "ort_tl" ? (sSortDir === -1 ? " ▼" : " ▲") : "");
+
+      const tickerSet = new Set(allData.map(r => r.hisse));
+      const filtered = allData.filter(r => {
+        if (kurum && r.araci_kurum !== kurum) return false;
+        if (yil && !r.tarih.startsWith(yil)) return false;
+        const isFon = r.islem_tipi.includes("FON");
+        const ruchan = !isFon && isRuchan(r.hisse, tickerSet);
+        if (tur === "HİSSE" && (isFon || ruchan)) return false;
+        if (tur === "FON" && !isFon) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById("statsTbody");
+      const tfoot = document.getElementById("statsTfoot");
+      if (!filtered.length) {
+        setKpis(
+          { label: "Yatırım Yapılan Ay", val: "0 Ay", sub: "-" },
+          { label: "Aylık Ort. Alış", val: "0,00 ₺", sub: "-" },
+          { label: "Aylık Ort. Net Yatırım", val: "0,00 ₺", sub: "-" },
+          { label: "En Yüksek Alım Ayı", val: "-", sub: "-" }
+        );
+        tbody.innerHTML = `<tr><td colspan="8" class="status">Filtreye uyan işlem bulunamadı.</td></tr>`;
+        tfoot.innerHTML = "";
+        return;
+      }
+
+      // Önce aylık haritayı her zaman hesapla (KPI ortalamaları için temel)
+      const byMonth = new Map();
+      for (const r of filtered) {
+        const ym = r.tarih.slice(0, 7);
+        if (!byMonth.has(ym)) {
+          byMonth.set(ym, {
+            donem: ym, islem_sayisi: 0, alis_adedi: 0, satis_adedi: 0,
+            alis_tl: 0, alis_usd: 0, alis_gr: 0,
+            satis_tl: 0, satis_usd: 0, satis_gr: 0,
+            temettu_tl: 0,
+          });
+        }
+        const m = byMonth.get(ym);
+        const tl = Number(r.toplam_deger) || 0;
+        const usd = Number(r.dolar_karsiligi) || 0;
+        const gr = Number(r.gr_altin_karsiligi) || 0;
+        if (r.islem_tipi === "TEMETTÜ") {
+          m.temettu_tl += tl;
+        } else if (r.islem_tipi.includes("SATIŞ")) {
+          m.islem_sayisi++; m.satis_adedi++;
+          m.satis_tl += tl; m.satis_usd += usd; m.satis_gr += gr;
+        } else {
+          m.islem_sayisi++; m.alis_adedi++;
+          m.alis_tl += tl; m.alis_usd += usd; m.alis_gr += gr;
+        }
+      }
+
+      const monthList = [...byMonth.values()].sort((a, b) => a.donem.localeCompare(b.donem));
+      const alimAylari = monthList.filter(m => m.alis_tl > 0);
+      const aktifAySayisi = alimAylari.length;
+      const takvimAySayisi = monthSpanCount(monthList[0].donem, monthList[monthList.length - 1].donem);
+
+      let topIslem = 0, topAlisTL = 0, topAlisUsd = 0, topAlisGr = 0;
+      let topSatisTL = 0, topSatisUsd = 0, topSatisGr = 0, topTemettuTL = 0;
+      for (const m of monthList) {
+        topIslem += m.islem_sayisi;
+        topAlisTL += m.alis_tl; topAlisUsd += m.alis_usd; topAlisGr += m.alis_gr;
+        topSatisTL += m.satis_tl; topSatisUsd += m.satis_usd; topSatisGr += m.satis_gr;
+        topTemettuTL += m.temettu_tl;
+      }
+      const topNetTL = topAlisTL - topSatisTL;
+      const topNetUsd = topAlisUsd - topSatisUsd;
+      const topNetGr = topAlisGr - topSatisGr;
+
+      const ayBoleni = Math.max(aktifAySayisi, 1);
+      const ortAlisAktif = topAlisTL / ayBoleni;
+      const ortAlisTakvim = topAlisTL / Math.max(takvimAySayisi, 1);
+      const ortAlisUsd = topAlisUsd / ayBoleni;
+      const ortAlisGr = topAlisGr / ayBoleni;
+      const ortNetAktif = topNetTL / ayBoleni;
+      const ortNetTakvim = topNetTL / Math.max(takvimAySayisi, 1);
+
+      let maxAy = null, minAy = null;
+      for (const m of alimAylari) {
+        if (!maxAy || m.alis_tl > maxAy.alis_tl) maxAy = m;
+        if (!minAy || m.alis_tl < minAy.alis_tl) minAy = m;
+      }
+
+      setKpis(
+        {
+          label: "Yatırım Yapılan Ay",
+          val: `${aktifAySayisi} Ay`,
+          sub: `${takvimAySayisi} takvim ayının %${fmtTL((aktifAySayisi / Math.max(takvimAySayisi, 1)) * 100, 0)}'i • ${topIslem.toLocaleString("tr-TR")} işlem`,
+        },
+        {
+          label: "Aylık Ort. Alış",
+          val: `${fmtTL(ortAlisAktif)} ₺`,
+          sub: `Takvim ort: ${fmtTL(ortAlisTakvim, 0)} ₺ • $${fmtTL(ortAlisUsd, 0)} • ${fmtTL(ortAlisGr, 2)} gr`,
+          color: "var(--buy)",
+        },
+        {
+          label: "Aylık Ort. Net Yatırım",
+          val: `${fmtTL(ortNetAktif)} ₺`,
+          sub: `Takvim ort: ${fmtTL(ortNetTakvim, 0)} ₺ • Toplam Net: ${fmtTL(topNetTL, 0)} ₺`,
+          color: ortNetAktif >= 0 ? "var(--ipo)" : "var(--sell)",
+        },
+        {
+          label: "En Yüksek Alım Ayı",
+          val: maxAy ? `${fmtTL(maxAy.alis_tl, 0)} ₺` : "-",
+          sub: maxAy ? `${fmtDonem(maxAy.donem)} • En düşük: ${fmtTL(minAy.alis_tl, 0)} ₺ (${fmtDonem(minAy.donem)})` : "-",
+          color: "var(--gold)",
+        }
+      );
+
+      // Görüntülenecek satırları (Aylık veya Yıllık) oluştur
+      let displayRows = [];
+      if (grup === "AY") {
+        displayRows = monthList.map(m => ({
+          ...m,
+          ay_sayisi: 1,
+          net_tl: m.alis_tl - m.satis_tl,
+          net_usd: m.alis_usd - m.satis_usd,
+          net_gr: m.alis_gr - m.satis_gr,
+          ort_tl: m.alis_adedi > 0 ? m.alis_tl / m.alis_adedi : 0,
+          kumulatif_tl: 0,
+        }));
+      } else {
+        const byYear = new Map();
+        for (const m of monthList) {
+          const y = m.donem.slice(0, 4);
+          if (!byYear.has(y)) {
+            byYear.set(y, {
+              donem: y, ay_sayisi: 0, islem_sayisi: 0, alis_adedi: 0, satis_adedi: 0,
+              alis_tl: 0, alis_usd: 0, alis_gr: 0,
+              satis_tl: 0, satis_usd: 0, satis_gr: 0,
+              temettu_tl: 0,
+            });
+          }
+          const yr = byYear.get(y);
+          if (m.alis_tl > 0) yr.ay_sayisi++;
+          yr.islem_sayisi += m.islem_sayisi; yr.alis_adedi += m.alis_adedi; yr.satis_adedi += m.satis_adedi;
+          yr.alis_tl += m.alis_tl; yr.alis_usd += m.alis_usd; yr.alis_gr += m.alis_gr;
+          yr.satis_tl += m.satis_tl; yr.satis_usd += m.satis_usd; yr.satis_gr += m.satis_gr;
+          yr.temettu_tl += m.temettu_tl;
+        }
+        displayRows = [...byYear.values()]
+          .sort((a, b) => a.donem.localeCompare(b.donem))
+          .map(yr => ({
+            ...yr,
+            net_tl: yr.alis_tl - yr.satis_tl,
+            net_usd: yr.alis_usd - yr.satis_usd,
+            net_gr: yr.alis_gr - yr.satis_gr,
+            ort_tl: yr.ay_sayisi > 0 ? yr.alis_tl / yr.ay_sayisi : 0,
+            kumulatif_tl: 0,
+          }));
+      }
+
+      // Kronolojik kümülatif net yatırım hesabı (sıralamadan önce)
+      let runningNet = 0;
+      let maxAlisRow = 0;
+      for (const r of displayRows) {
+        runningNet += r.net_tl;
+        r.kumulatif_tl = runningNet;
+        if (r.alis_tl > maxAlisRow) maxAlisRow = r.alis_tl;
+      }
+
+      displayRows.sort((a, b) => {
+        const va = a[sSortCol], vb = b[sSortCol];
+        if (typeof va === "string") return va.localeCompare(vb, "tr") * sSortDir;
+        return (va - vb) * sSortDir;
+      });
+
+      tbody.innerHTML = displayRows.map(r => {
+        const barPct = maxAlisRow > 0 ? Math.min(100, (r.alis_tl / maxAlisRow) * 100) : 0;
+        const netCls = r.net_tl >= 0 ? "pos" : "neg";
+        const donemAlt = grup === "YIL"
+          ? `${r.ay_sayisi} ay alım yapıldı`
+          : `${r.alis_adedi} alış${r.satis_adedi ? ` • ${r.satis_adedi} satış` : ""}`;
+        return `
+        <tr>
+          <td><span class="hisse-link" title="Bu dönemin işlemlerini görmek için tıklayın" onclick="jumpToPeriod('${r.donem}')">${fmtDonem(r.donem)}</span>
+            <span class="sub-eq">${donemAlt}</span></td>
+          <td class="num"><b>${r.islem_sayisi}</b></td>
+          <td class="num"><div class="stat-bar-wrap">
+            <span style="color:var(--buy);font-weight:800;">${fmtTL(r.alis_tl)} ₺</span>
+            <div class="stat-bar"><div class="stat-fill" style="width:${barPct}%"></div></div>
+            <span class="sub-eq">$${fmtTL(r.alis_usd, 0)} • ${fmtTL(r.alis_gr, 2)} gr</span>
+          </div></td>
+          <td class="num">${r.satis_tl > 0 ? `<span style="color:var(--sell);font-weight:700;">${fmtTL(r.satis_tl)} ₺</span><span class="sub-eq">$${fmtTL(r.satis_usd, 0)} • ${fmtTL(r.satis_gr, 2)} gr</span>` : `<span class="neu">-</span>`}</td>
+          <td class="num ${netCls}">${r.net_tl >= 0 ? "+" : ""}${fmtTL(r.net_tl)} ₺
+            <span class="sub-eq">$${fmtTL(r.net_usd, 0)} • ${fmtTL(r.net_gr, 2)} gr</span></td>
+          <td class="num">${r.temettu_tl > 0 ? `<span class="div-col">${fmtTL(r.temettu_tl)} ₺</span>` : `<span class="neu">-</span>`}</td>
+          <td class="num">${r.ort_tl > 0 ? `${fmtTL(r.ort_tl)} ₺` : `<span class="neu">-</span>`}
+            <span class="sub-eq">${grup === "YIL" ? "aylık ort." : "alış başı"}</span></td>
+          <td class="num"><b>${fmtTL(r.kumulatif_tl)} ₺</b></td>
+        </tr>`;
+      }).join("");
+
+      tfoot.innerHTML = `
+        <tr>
+          <td>TOPLAM / AYLIK ORT.<span class="sub-eq">${aktifAySayisi} aktif ay (${takvimAySayisi} takvim ayı)</span></td>
+          <td class="num">${topIslem.toLocaleString("tr-TR")}<span class="sub-eq">Ort: ${fmtTL(topIslem / ayBoleni, 1)}/ay</span></td>
+          <td class="num" style="color:var(--buy);">${fmtTL(topAlisTL)} ₺<span class="sub-eq">Ort: ${fmtTL(ortAlisAktif)} ₺/ay</span></td>
+          <td class="num" style="color:var(--sell);">${fmtTL(topSatisTL)} ₺<span class="sub-eq">Ort: ${fmtTL(topSatisTL / ayBoleni)} ₺/ay</span></td>
+          <td class="num ${topNetTL >= 0 ? "pos" : "neg"}">${topNetTL >= 0 ? "+" : ""}${fmtTL(topNetTL)} ₺<span class="sub-eq">Ort: ${fmtTL(ortNetAktif)} ₺/ay</span></td>
+          <td class="num div-col">${fmtTL(topTemettuTL)} ₺<span class="sub-eq">Ort: ${fmtTL(topTemettuTL / ayBoleni)} ₺/ay</span></td>
+          <td class="num">${topIslem > 0 ? `${fmtTL(topAlisTL / Math.max(monthList.reduce((s, m) => s + m.alis_adedi, 0), 1))} ₺` : "-"}<span class="sub-eq">genel alış ort.</span></td>
+          <td class="num">${fmtTL(topNetTL)} ₺<span class="sub-eq">$${fmtTL(topNetUsd, 0)} • ${fmtTL(topNetGr, 2)} gr</span></td>
+        </tr>`;
+    }
+
     async function loadData() {
       try {
         if (getToken()) {
@@ -877,6 +1174,7 @@
         const msg = `<tr><td colspan="10" class="status">veriler.json okunamadı. Birkaç saniye sonra sayfayı yenileyin.</td></tr>`;
         document.getElementById("portTbody").innerHTML = msg;
         document.getElementById("tbody").innerHTML = msg;
+        document.getElementById("statsTbody").innerHTML = msg;
       }
     }
 
@@ -1416,6 +1714,17 @@
       renderPortfolio();
     });
 
+    ["sKurum", "sTur", "sYil", "sGrup"].forEach(id => {
+      document.getElementById(id).addEventListener("change", renderStats);
+    });
+    document.getElementById("btnStatsReset").addEventListener("click", () => {
+      document.getElementById("sKurum").value = "";
+      document.getElementById("sTur").value = "HİSSE";
+      document.getElementById("sYil").value = "";
+      document.getElementById("sGrup").value = "AY";
+      renderStats();
+    });
+
     function bindSort(selector, attr, getState, setState, render, defaultDirFor) {
       document.querySelectorAll(selector).forEach(th => {
         th.addEventListener("click", () => {
@@ -1433,6 +1742,7 @@
     }
     bindSort("thead th[data-col]", "col", () => ({ col: sortCol, dir: sortDir }), (c, d) => { sortCol = c; sortDir = d; }, renderLedger, c => c === "tarih" ? -1 : 1);
     bindSort("thead th[data-pcol]", "pcol", () => ({ col: pSortCol, dir: pSortDir }), (c, d) => { pSortCol = c; pSortDir = d; }, renderPortfolio, c => c === "hisse" ? 1 : -1);
+    bindSort("thead th[data-scol]", "scol", () => ({ col: sSortCol, dir: sSortDir }), (c, d) => { sSortCol = c; sSortDir = d; }, renderStats, c => c === "donem" ? -1 : -1);
 
     refreshKeyBtn();
     loadData();
