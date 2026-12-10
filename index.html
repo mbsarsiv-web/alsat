@@ -10,7 +10,7 @@
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
-    :root{--bg:#0b1120;--panel:#111827;--panel-2:#1e293b;--border:#263248;--text:#f8fafc;--muted:#94a3b8;--buy:#22c55e;--buy-bg:rgba(34,197,94,.14);--sell:#ef4444;--sell-bg:rgba(239,68,68,.14);--ipo:#38bdf8;--ipo-bg:rgba(56,189,248,.15);--fund:#f59e0b;--fund-bg:rgba(245,158,11,.15);--accent:#3b82f6;--gold:#fbbf24;--usd:#4ade80}
+    :root{--bg:#0b1120;--panel:#111827;--panel-2:#1e293b;--border:#263248;--text:#f8fafc;--muted:#94a3b8;--buy:#22c55e;--buy-bg:rgba(34,197,94,.14);--sell:#ef4444;--sell-bg:rgba(239,68,68,.14);--ipo:#38bdf8;--ipo-bg:rgba(56,189,248,.15);--fund:#f59e0b;--fund-bg:rgba(245,158,11,.15);--div:#c084fc;--div-bg:rgba(192,132,252,.16);--accent:#3b82f6;--gold:#fbbf24;--usd:#4ade80}
     *{box-sizing:border-box;margin:0;padding:0}
     html,body{height:100dvh;overflow:hidden;background:var(--bg);color:var(--text);font-family:'Google Sans Text','Inter',system-ui,-apple-system,sans-serif;font-size:14px}
     .app{display:flex;flex-direction:column;height:100dvh;padding:10px 14px;gap:8px}
@@ -78,6 +78,7 @@
     .b-satis{color:var(--sell);background:var(--sell-bg)}
     .b-ipo{color:var(--ipo);background:var(--ipo-bg)}
     .b-fon{color:var(--fund);background:var(--fund-bg)}
+    .b-temettu{color:var(--div);background:var(--div-bg)}
     .split-tag{display:inline-block;margin-left:4px;padding:1px 5px;border-radius:4px;font-size:10px;font-weight:800;background:rgba(168,85,247,.22);color:#d8b4fe}
     .kurum-is{color:#60a5fa}.kurum-oyak{color:#c084fc}.kurum-diger{color:#38bdf8}
     .hisse-kod{font-weight:800;color:#fff}
@@ -87,6 +88,7 @@
     .gold-col{color:var(--gold);font-weight:700}
     .pos{color:var(--buy);font-weight:800}.neg{color:var(--sell);font-weight:800}.neu{color:var(--muted);font-weight:700}
     .sub-eq{display:block;font-size:10px;color:var(--muted);font-weight:600}
+    .sub-div{display:block;font-size:10px;color:var(--div);font-weight:700}
     .weight-wrap{display:inline-flex;flex-direction:column;align-items:flex-end;gap:3px;min-width:58px}
     .weight-bar{width:54px;height:4px;background:#1e293b;border-radius:99px;overflow:hidden}
     .weight-fill{height:100%;background:linear-gradient(90deg,#3b82f6,#38bdf8);border-radius:99px}
@@ -98,7 +100,7 @@
     .modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,.8);display:none;align-items:center;justify-content:center;z-index:150;padding:14px}
     .modal-backdrop.open{display:flex}
     .modal{background:var(--panel);border:1px solid var(--border);border-radius:12px;width:100%;max-width:520px;max-height:90dvh;display:flex;flex-direction:column;overflow:hidden}
-    .modal.modal-lg{max-width:900px}
+    .modal.modal-lg{max-width:1100px}
     .modal-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border);background:#162033;flex-shrink:0}
     .modal-head h2{font-size:15px;font-weight:800}
     .tabs{display:flex;gap:6px;padding:8px 16px 0;border-bottom:1px solid var(--border);background:var(--panel);flex-shrink:0}
@@ -250,23 +252,25 @@
   <div class="modal-backdrop" id="auditModal">
     <div class="modal modal-lg">
       <div class="modal-head">
-        <h2>⚖️ Bölünme & Lot Mutabakat Kontrol Paneli</h2>
+        <h2>⚖️ Bölünme, Lot & Ortalama Maliyet Mutabakat Paneli</h2>
         <button class="btn btn-sm" id="btnCloseAudit" type="button">✕ Kapat</button>
       </div>
       <div class="tabs">
-        <button class="tab-btn active" data-atab="paneMutabakat" type="button">1. Lot Mutabakatı (Teyit)</button>
+        <button class="tab-btn active" data-atab="paneMutabakat" type="button">1. Lot & Maliyet Mutabakatı (Teyit)</button>
         <button class="tab-btn" data-atab="paneBolunme" type="button">2. Bölünme Geçmişi & Ekle</button>
       </div>
       <div class="modal-body">
         <div class="tab-pane active" id="paneMutabakat">
           <div class="audit-kpis">
-            <div class="kpi"><div class="kpi-label">Tutan (0 Fark)</div><div class="kpi-val" style="color:var(--buy)" id="aTutan">-</div></div>
-            <div class="kpi"><div class="kpi-label">Fark / Negatif</div><div class="kpi-val" style="color:var(--sell)" id="aFark">-</div></div>
+            <div class="kpi"><div class="kpi-label">Lot Tutan (0 Fark)</div><div class="kpi-val" style="color:var(--buy)" id="aTutan">-</div><div class="kpi-sub" id="aMalSub">-</div></div>
+            <div class="kpi"><div class="kpi-label">Lot Fark / Negatif</div><div class="kpi-val" style="color:var(--sell)" id="aFark">-</div></div>
             <div class="kpi"><div class="kpi-label">Teyit Bekleyen</div><div class="kpi-val" style="color:var(--fund)" id="aBekleyen">-</div></div>
             <div class="kpi"><div class="kpi-label">Bölünme Çelişkisi</div><div class="kpi-val" id="aMath">-</div></div>
           </div>
           <div class="hint">
-            Her hisse için aracı kurum ekranındaki <b>gerçek lot bakiyeni</b> sağdaki kutuya yazıp <b>Mutabakatı Kaydet</b> dediğinde sistem farkı anında denetler. Fark çıkarsa ya o kurumun geçmiş ekstresi eksiktir ya da 2. sekmeden bir bölünme eklenmesi gerekiyordur.
+            Her hisse için aracı kurum ekranındaki <b>gerçek lot bakiyeni</b> ve <b>Ortalama Maliyet</b> değerini sağdaki kutulara yazıp <b>Mutabakatı Kaydet</b> dediğinde sistem farkı anında denetler.
+            Ortalama maliyet, İş Yatırım'daki gibi <b>komisyonsuz alış tutarı − alınan net temettü</b> üzerinden hesaplanır; %0,25'e kadar fark "tutuyor" sayılır.
+            Lot farkı çıkarsa ya geçmiş ekstre eksiktir ya da 2. sekmeden bir bölünme eklenmesi gerekiyordur. Takasa girmemiş (T+2) alışlar bir sonraki ekstrede görünür.
           </div>
           <div class="audit-box">
             <table>
@@ -274,7 +278,8 @@
                 <tr>
                   <th>ARACI KURUM</th><th>HİSSE</th>
                   <th class="num">HAM NET LOT</th><th class="num">BÖLÜNMELİ NET</th>
-                  <th class="num">GERÇEK BAKİYEN</th><th class="num">FARK</th><th>DURUM</th>
+                  <th class="num">GERÇEK BAKİYEN</th><th class="num">FARK</th><th>LOT DURUMU</th>
+                  <th class="num">HESAP. ORT. MALİYET</th><th class="num">GERÇEK ORT. MALİYET</th><th>MALİYET DURUMU</th>
                 </tr>
               </thead>
               <tbody id="auditTbody"></tbody>
@@ -406,6 +411,10 @@
       if (n === null || n === undefined || !isFinite(n)) return "-";
       return `${n > 0 ? "+" : ""}%${fmtTL(n, 1)}`;
     };
+    const fmtPct2 = (n) => {
+      if (n === null || n === undefined || !isFinite(n)) return "-";
+      return `${n > 0 ? "+" : ""}%${fmtTL(n, 2)}`;
+    };
     const fmtDate = (iso) => {
       if (!iso || !iso.includes("-")) return iso || "-";
       const [y, m, d] = iso.split("-");
@@ -536,6 +545,7 @@
       if (tip === "ALIŞ") return "b-alis";
       if (tip === "SATIŞ") return "b-satis";
       if (tip === "HALKA ARZ") return "b-ipo";
+      if (tip === "TEMETTÜ") return "b-temettu";
       return "b-fon";
     }
     function kurumClass(k) {
@@ -553,7 +563,7 @@
     function updateAuditBadge() {
       const b = document.getElementById("auditBadge");
       if (!kontrolOzet) { b.textContent = "-"; b.className = "pill pill-wait"; return; }
-      const warnCount = (kontrolOzet.farkli || 0) + (kontrolOzet.negatif || 0) + (kontrolOzet.tutar_hatasi || 0);
+      const warnCount = (kontrolOzet.farkli || 0) + (kontrolOzet.negatif || 0) + (kontrolOzet.tutar_hatasi || 0) + (kontrolOzet.maliyet_farkli || 0);
       if (warnCount > 0) { b.textContent = `${warnCount} Uyarı`; b.className = "pill pill-warn"; }
       else if (kontrolOzet.bekleyen > 0) { b.textContent = `${kontrolOzet.tutan}✔ / ${kontrolOzet.bekleyen}?`; b.className = "pill pill-wait"; }
       else { b.textContent = `${kontrolOzet.tutan}✔`; b.className = "pill pill-ok"; }
@@ -570,7 +580,7 @@
       guncelGrAltin = Number(json.guncel_gr_altin) || (allData[0]?.gr_altin_tl || 0);
 
       document.getElementById("metaInfo").textContent =
-        `Son Güncelleme: ${json.son_guncelleme} • ${json.toplam_islem} işlem • ${allSplits.length} bölünme`;
+        `Son Güncelleme: ${json.son_guncelleme} • ${json.toplam_islem} işlem • ${json.temettu_sayisi || 0} temettü • ${allSplits.length} bölünme`;
       document.getElementById("curUsd").textContent = guncelDolar ? `${fmtTL(guncelDolar, 2)} ₺` : "-";
       document.getElementById("curGold").textContent = guncelGrAltin ? `${fmtTL(guncelGrAltin, 2)} ₺` : "-";
 
@@ -607,34 +617,57 @@
 
     // ==========================================
     // PORTFÖY ÖZETİ
+    // Maliyet kuralı (İş Yatırım ile uyumlu):
+    //   alış  -> maliyet_tutari (komisyonsuz) eklenir, lot artar
+    //   satış -> maliyet ortalama maliyet oranında düşer, fark realize K/Z
+    //   temettü -> eldeki pozisyonun maliyetinden düşer (maliyete_etki=0 ise yalnızca gelir)
     // ==========================================
     function computePortfolioRows(kurumFilter) {
       const tickerSet = new Set(allData.map(r => r.hisse));
       const filtered = allData.filter(r => !kurumFilter || r.araci_kurum === kurumFilter);
 
+      const rankOf = (r) => r.islem_tipi.includes("SATIŞ") ? 2 : (r.islem_tipi === "TEMETTÜ" ? 1 : 0);
       const chrono = [...filtered].sort((a, b) => {
         if (a.tarih !== b.tarih) return a.tarih.localeCompare(b.tarih);
-        return (a.islem_tipi.includes("SATIŞ") ? 1 : 0) - (b.islem_tipi.includes("SATIŞ") ? 1 : 0);
+        return rankOf(a) - rankOf(b);
       });
 
       const byKH = new Map();
       for (const r of chrono) {
         const key = `${r.araci_kurum}||${r.hisse}`;
         const isFon = r.islem_tipi.includes("FON");
+        const isTemettu = r.islem_tipi === "TEMETTÜ";
         const ruchan = !isFon && isRuchan(r.hisse, tickerSet);
         if (!byKH.has(key)) {
           byKH.set(key, {
             kurum: r.araci_kurum, hisse: r.hisse, tur: isFon ? "FON" : (ruchan ? "RÜÇHAN" : "HİSSE"),
             lot: 0, maliyet_tl: 0, maliyet_usd: 0, maliyet_gr: 0, realiz_tl: 0,
+            temettu_dusen: 0, temettu_gelir: 0,
             islem_sayisi: 0, son_fiyat: 0, son_tarih: r.tarih,
           });
         }
         const p = byKH.get(key);
         const lot = Number(getDisplayLot(r)) || 0;
         const tl = Number(r.toplam_deger) || 0;
-        const usd = Number(r.dolar_karsiligi) || 0;
-        const gr = Number(r.gr_altin_karsiligi) || 0;
         p.islem_sayisi += 1;
+
+        if (isTemettu) {
+          const usd = Number(r.dolar_karsiligi) || 0;
+          const gr = Number(r.gr_altin_karsiligi) || 0;
+          const etkili = !(r.maliyete_etki === 0 || r.maliyete_etki === false);
+          if (etkili && p.lot > 0.005 && p.maliyet_tl > 0) {
+            const dusTL = Math.min(tl, p.maliyet_tl);
+            p.maliyet_tl -= dusTL;
+            p.maliyet_usd = Math.max(0, p.maliyet_usd - usd);
+            p.maliyet_gr = Math.max(0, p.maliyet_gr - gr);
+            p.temettu_dusen += dusTL;
+            p.temettu_gelir += (tl - dusTL);
+          } else {
+            p.temettu_gelir += tl;
+          }
+          continue;
+        }
+
         p.son_fiyat = Number(getDisplayFiyat(r)) || p.son_fiyat;
         p.son_tarih = r.tarih;
 
@@ -651,10 +684,13 @@
           p.lot -= lot;
           if (Math.abs(p.lot) < 0.005) { p.lot = 0; p.maliyet_tl = 0; p.maliyet_usd = 0; p.maliyet_gr = 0; }
         } else {
+          const tlMaliyet = (r.maliyet_tutari !== undefined && r.maliyet_tutari !== null) ? Number(r.maliyet_tutari) : tl;
+          const usdMaliyet = (r.maliyet_dolar !== undefined && r.maliyet_dolar !== null) ? Number(r.maliyet_dolar) : (Number(r.dolar_karsiligi) || 0);
+          const grMaliyet = (r.maliyet_gr_altin !== undefined && r.maliyet_gr_altin !== null) ? Number(r.maliyet_gr_altin) : (Number(r.gr_altin_karsiligi) || 0);
           p.lot += lot;
-          p.maliyet_tl += tl;
-          p.maliyet_usd += usd;
-          p.maliyet_gr += gr;
+          p.maliyet_tl += tlMaliyet;
+          p.maliyet_usd += usdMaliyet;
+          p.maliyet_gr += grMaliyet;
         }
       }
 
@@ -663,7 +699,8 @@
         if (!byHisse.has(p.hisse)) {
           byHisse.set(p.hisse, {
             hisse: p.hisse, tur: p.tur, lot: 0, maliyet_tl: 0, maliyet_usd: 0, maliyet_gr: 0,
-            realiz_tl: 0, islem_sayisi: 0, kurum_dagilim: {}, son_fiyat: p.son_fiyat, son_tarih: p.son_tarih,
+            realiz_tl: 0, temettu_dusen: 0, temettu_gelir: 0,
+            islem_sayisi: 0, kurum_dagilim: {}, son_fiyat: p.son_fiyat, son_tarih: p.son_tarih,
           });
         }
         const agg = byHisse.get(p.hisse);
@@ -672,6 +709,8 @@
         agg.maliyet_usd += p.maliyet_usd;
         agg.maliyet_gr += p.maliyet_gr;
         agg.realiz_tl += p.realiz_tl;
+        agg.temettu_dusen += p.temettu_dusen;
+        agg.temettu_gelir += p.temettu_gelir;
         agg.islem_sayisi += p.islem_sayisi;
         if (Math.abs(p.lot) >= 0.005) agg.kurum_dagilim[p.kurum] = (agg.kurum_dagilim[p.kurum] || 0) + p.lot;
         if (p.son_tarih >= agg.son_tarih) { agg.son_tarih = p.son_tarih; agg.son_fiyat = p.son_fiyat; }
@@ -700,7 +739,9 @@
           maliyet_tl: lotClean > 0 ? a.maliyet_tl : 0,
           maliyet_usd: lotClean > 0 ? a.maliyet_usd : 0,
           maliyet_gr: lotClean > 0 ? a.maliyet_gr : 0,
-          realiz_tl: a.realiz_tl, guncel_fiyat: gf,
+          realiz_tl: a.realiz_tl, temettu_dusen: lotClean > 0 ? a.temettu_dusen : 0,
+          temettu_toplam: a.temettu_dusen + a.temettu_gelir,
+          guncel_fiyat: gf,
           guncel_deger_tl: gdTL, guncel_deger_usd: gdUsd, guncel_deger_gr: gdGr,
           kz_tl: kzTL, kz_pct: kzPct, kz_usd_pct: kzUsdPct, kz_gr_pct: kzGrPct,
           kurum_dagilim: a.kurum_dagilim, islem_sayisi: a.islem_sayisi, agirlik: 0,
@@ -716,7 +757,9 @@
       const durum = document.getElementById("pDurum").value;
 
       const allRows = computePortfolioRows(kurum);
-      const realizeTL = allRows.filter(r => r.tur === "HİSSE").reduce((s, r) => s + (r.realiz_tl || 0), 0);
+      const hisseRows = allRows.filter(r => r.tur === "HİSSE");
+      const realizeTL = hisseRows.reduce((s, r) => s + (r.realiz_tl || 0), 0);
+      const temettuTL = hisseRows.reduce((s, r) => s + (r.temettu_toplam || 0), 0);
       let rows = allRows.filter(r => {
         if (tur === "HİSSE" && r.tur !== "HİSSE") return false;
         if (tur === "FON" && r.tur !== "FON") return false;
@@ -773,7 +816,9 @@
         {
           label: "Toplam Kâr / Zarar",
           val: kzGenelTL !== null ? `${kzGenelTL >= 0 ? "+" : ""}${fmtTL(kzGenelTL)} ₺ (${fmtPct(kzGenelPct)})` : "-",
-          sub: kzGenelTL !== null ? `Dolar: ${fmtPct(kzGenelUsdPct)} • Altın: ${fmtPct(kzGenelGrPct)} • Realize: ${realizeTL >= 0 ? "+" : ""}${fmtTL(realizeTL, 0)} ₺` : "-",
+          sub: kzGenelTL !== null
+            ? `Dolar: ${fmtPct(kzGenelUsdPct)} • Altın: ${fmtPct(kzGenelGrPct)} • Realize: ${realizeTL >= 0 ? "+" : ""}${fmtTL(realizeTL, 0)} ₺ • Temettü: ${fmtTL(temettuTL, 0)} ₺`
+            : "-",
           color: kzGenelTL === null ? "var(--muted)" : (kzGenelTL >= 0 ? "var(--buy)" : "var(--sell)"),
         }
       );
@@ -795,16 +840,17 @@
         const kzCls = r.kz_tl === null ? "neu" : (r.kz_tl >= 0 ? "pos" : "neg");
         const usdCls = r.kz_usd_pct === null ? "neu" : (r.kz_usd_pct >= 0 ? "pos" : "neg");
         const grCls = r.kz_gr_pct === null ? "neu" : (r.kz_gr_pct >= 0 ? "pos" : "neg");
+        const temettuNot = (r.lot > 0 && r.temettu_dusen > 0.004) ? `<span class="sub-div">Temettü düşüldü: −${fmtTL(r.temettu_dusen)} ₺</span>` : "";
 
         return `
         <tr>
           <td><span class="hisse-link" title="İşlemlerini görmek için tıklayın" onclick="jumpToTicker('${r.hisse}')">${r.hisse}</span>${turTag}${negWarn}
             <span class="sub-eq">${kurumOzet || `${r.islem_sayisi} işlem (Kapalı)`}</span></td>
           <td class="num"><b>${fmtTL(r.lot, Number.isInteger(r.lot) ? 0 : 2)}</b></td>
-          <td class="num">${r.lot > 0 ? `${fmtTL(r.ort_maliyet_tl, r.ort_maliyet_tl < 1 ? 4 : 2)} ₺` : "-"}
+          <td class="num">${r.lot > 0 ? `${fmtTL(r.ort_maliyet_tl, r.ort_maliyet_tl < 1 ? 4 : (r.ort_maliyet_tl < 10 ? 6 : 4))} ₺` : "-"}
             <span class="sub-eq">${r.lot > 0 ? `$${fmtTL(r.ort_maliyet_usd, 2)} • ${fmtTL(r.ort_maliyet_gr, 3)} gr` : ""}</span></td>
           <td class="num">${r.lot > 0 ? `${fmtTL(r.maliyet_tl)} ₺` : "-"}
-            <span class="sub-eq">${r.lot > 0 ? `$${fmtTL(r.maliyet_usd)} • ${fmtTL(r.maliyet_gr, 2)} gr` : ""}</span></td>
+            <span class="sub-eq">${r.lot > 0 ? `$${fmtTL(r.maliyet_usd)} • ${fmtTL(r.maliyet_gr, 2)} gr` : ""}</span>${temettuNot}</td>
           <td class="num">${r.guncel_fiyat !== null ? `${fmtTL(r.guncel_fiyat, 2)} ₺` : `<span class="neu">-</span>`}</td>
           <td class="num">${r.guncel_deger_tl !== null ? `<b>${fmtTL(r.guncel_deger_tl)} ₺</b>` : `<span class="neu">-</span>`}
             <span class="sub-eq">${r.guncel_deger_tl !== null ? `$${fmtTL(r.guncel_deger_usd)} • ${fmtTL(r.guncel_deger_gr, 2)} gr` : ""}</span></td>
@@ -871,8 +917,10 @@
         return (va - vb) * sortDir;
       });
 
-      let buyTL = 0, sellTL = 0, buyUsd = 0, sellUsd = 0, buyGr = 0, sellGr = 0;
+      let buyTL = 0, sellTL = 0, buyUsd = 0, sellUsd = 0, buyGr = 0, sellGr = 0, temettuTL = 0, islemSayisi = 0;
       for (const r of rows) {
+        if (r.islem_tipi === "TEMETTÜ") { temettuTL += r.toplam_deger; continue; }
+        islemSayisi++;
         if (r.islem_tipi === "SATIŞ" || r.islem_tipi === "FON SATIŞ") {
           sellTL += r.toplam_deger; sellUsd += r.dolar_karsiligi; sellGr += r.gr_altin_karsiligi;
         } else {
@@ -881,8 +929,9 @@
       }
 
       const dates = rows.map(r => r.tarih).sort();
+      const temettuNot = temettuTL > 0 ? ` • Temettü: ${fmtTL(temettuTL)} ₺` : "";
       setKpis(
-        { label: "Görünen İşlem", val: rows.length.toLocaleString("tr-TR"), sub: rows.length > 0 ? `${fmtDate(dates[0])} – ${fmtDate(dates[dates.length - 1])}` : "-" },
+        { label: "Görünen İşlem", val: islemSayisi.toLocaleString("tr-TR"), sub: rows.length > 0 ? `${fmtDate(dates[0])} – ${fmtDate(dates[dates.length - 1])}${temettuNot}` : "-" },
         { label: "Toplam Alış (TL)", val: `${fmtTL(buyTL)} ₺`, sub: `$${fmtTL(buyUsd)} • ${fmtTL(buyGr, 2)} gr`, color: "var(--buy)" },
         { label: "Toplam Satış (TL)", val: `${fmtTL(sellTL)} ₺`, sub: `$${fmtTL(sellUsd)} • ${fmtTL(sellGr, 2)} gr`, color: "var(--sell)" },
         { label: "Net Yatırım (Alış-Satış)", val: `${fmtTL(buyTL - sellTL)} ₺`, sub: `$${fmtTL(buyUsd - sellUsd)} • ${fmtTL(buyGr - sellGr, 2)} gr` }
@@ -895,25 +944,30 @@
       }
 
       tbody.innerHTML = rows.map(r => {
+        const isTem = r.islem_tipi === "TEMETTÜ";
         const lotVal = getDisplayLot(r);
         const fiyatVal = getDisplayFiyat(r);
         const mult = r.bolunme_carpani || 1;
-        const splitBadge = (useAdjusted && mult > 1.0001)
+        const splitBadge = (useAdjusted && !isTem && mult > 1.0001)
           ? `<span class="split-tag" title="Ham: ${r.lot_ham} lot @ ${fmtTL(r.fiyat_ham, 2)} ₺">×${Number.isInteger(mult) ? mult : mult.toFixed(2)}</span>` : "";
+        const komisyonNot = (!isTem && r.komisyon > 0.004)
+          ? `<span class="sub-eq" title="Maliyete eklenen tutar: ${fmtTL(r.maliyet_tutari)} ₺">Komisyon+BSMV: ${fmtTL(r.komisyon)} ₺</span>` : "";
+        const temNot = (isTem && (r.maliyete_etki === 0 || r.maliyete_etki === false))
+          ? `<span class="sub-eq" title="Bu temettü maliyetten düşülmez (yalnızca gelir)">Maliyete etkisiz</span>` : "";
         return `
         <tr>
           <td>${fmtDate(r.tarih)}</td>
           <td class="${kurumClass(r.araci_kurum)}">${r.araci_kurum}</td>
           <td class="hisse-kod">${r.hisse}${splitBadge}</td>
           <td><span class="badge ${badgeClass(r.islem_tipi)}">${r.islem_tipi}</span></td>
-          <td class="num">${fmtTL(lotVal, Number.isInteger(lotVal) ? 0 : 2)}</td>
-          <td class="num">${fmtTL(fiyatVal, fiyatVal < 1 ? 4 : 2)} ₺</td>
-          <td class="num">${fmtTL(r.toplam_deger)} ₺</td>
+          <td class="num">${isTem ? "-" : fmtTL(lotVal, Number.isInteger(lotVal) ? 0 : 2)}</td>
+          <td class="num">${isTem ? "-" : `${fmtTL(fiyatVal, fiyatVal < 1 ? 4 : 2)} ₺`}</td>
+          <td class="num">${fmtTL(r.toplam_deger)} ₺${komisyonNot}${temNot}</td>
           <td class="num usd-col">${fmtTL(r.dolar_tl, 2)} ₺<span class="sub-eq">${fmtTL(r.dolar_karsiligi, 2)} $</span></td>
           <td class="num gold-col">${fmtTL(r.gr_altin_tl, 2)} ₺<span class="sub-eq">${fmtTL(r.gr_altin_karsiligi, 2)} gr</span></td>
           <td style="text-align:center;">
             <button class="btn btn-danger btn-sm" type="button"
-              onclick="deleteSingleRow('${r.kaynak || ''}', ${r.satir_no ?? -1}, '${fmtDate(r.tarih)} ${r.hisse} ${r.lot_ham ?? r.lot} lot', '${r.tarih}', '${r.hisse}', ${r.lot_ham ?? r.lot})">Sil</button>
+              onclick="deleteSingleRow('${r.kaynak || ''}', ${r.satir_no ?? -1}, '${fmtDate(r.tarih)} ${r.hisse} ${isTem ? "temettü" : (r.lot_ham ?? r.lot) + " lot"}', '${r.tarih}', '${r.hisse}', ${r.lot_ham ?? r.lot})">Sil</button>
           </td>
         </tr>`;
       }).join("");
@@ -927,6 +981,8 @@
         document.getElementById("aTutan").textContent = kontrolOzet.tutan;
         document.getElementById("aFark").textContent = (kontrolOzet.farkli || 0) + (kontrolOzet.negatif || 0);
         document.getElementById("aBekleyen").textContent = kontrolOzet.bekleyen;
+        document.getElementById("aMalSub").textContent =
+          `Maliyet: ${kontrolOzet.maliyet_tutan || 0} ✔ / ${kontrolOzet.maliyet_farkli || 0} ⚠`;
         const mEl = document.getElementById("aMath");
         if (!kontrolOzet.tutar_hatasi) { mEl.textContent = "✔ Yok"; mEl.style.color = "var(--buy)"; }
         else { mEl.textContent = `⚠ ${kontrolOzet.tutar_hatasi}`; mEl.style.color = "var(--sell)"; }
@@ -934,7 +990,7 @@
 
       const tbody = document.getElementById("auditTbody");
       if (!allMutabakat.length) {
-        tbody.innerHTML = `<tr><td colspan="7" class="status">Mutabakat verisi için yeni guncelle.py çalışmalıdır.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" class="status">Mutabakat verisi için yeni guncelle.py çalışmalıdır.</td></tr>`;
       } else {
         tbody.innerHTML = allMutabakat.map(m => {
           let durumHtml = `<span class="badge b-fon">● TEYİT BEKLİYOR</span>`;
@@ -943,16 +999,30 @@
           else if (m.durum === "NEGATIF") durumHtml = `<span class="badge b-satis">⚠ NEGATİF LOT</span>`;
           const farkStr = m.fark === null || m.fark === undefined ? "-" : (m.fark > 0 ? `+${fmtTL(m.fark, 2)}` : fmtTL(m.fark, 2));
           const farkColor = (m.fark !== null && Math.abs(m.fark) > 0.02) ? "color:var(--sell)" : "color:var(--buy)";
+
+          const hisseTuru = m.tur === "HİSSE";
+          let malHtml = `<span class="neu">-</span>`;
+          if (m.maliyet_durum === "TUTUYOR") malHtml = `<span class="badge b-alis" title="Fark: ${fmtTL(m.maliyet_fark, 4)} ₺">✔ ${fmtPct2(m.maliyet_fark_yuzde)}</span>`;
+          else if (m.maliyet_durum === "FARK_VAR") malHtml = `<span class="badge b-satis">⚠ ${fmtPct2(m.maliyet_fark_yuzde)} (${m.maliyet_fark > 0 ? "+" : ""}${fmtTL(m.maliyet_fark, 4)} ₺)</span>`;
+          else if (m.maliyet_durum === "BEKLIYOR") malHtml = `<span class="badge b-fon">● MALİYETİ GİR</span>`;
+
+          const ortStr = (m.ort_maliyet !== null && m.ort_maliyet !== undefined) ? `${fmtTL(m.ort_maliyet, 4)} ₺` : "-";
+          const temNot = (m.temettu_dusen > 0.004) ? `<span class="sub-div">temettü −${fmtTL(m.temettu_dusen)} ₺</span>` : "";
+
           return `
-          <tr>
+          <tr data-kurum="${m.araci_kurum}" data-hisse="${m.hisse}">
             <td class="${kurumClass(m.araci_kurum)}">${m.araci_kurum}</td>
             <td class="hisse-kod">${m.hisse}${m.bolunme_sayisi > 0 ? `<span class="split-tag">${m.bolunme_sayisi} böl.</span>` : ""}</td>
             <td class="num">${fmtTL(m.ham_net_lot, Number.isInteger(m.ham_net_lot) ? 0 : 2)}</td>
             <td class="num"><b>${fmtTL(m.duzeltilmis_net_lot, Number.isInteger(m.duzeltilmis_net_lot) ? 0 : 2)}</b></td>
-            <td class="num"><input type="number" step="any" class="inp-real" data-kurum="${m.araci_kurum}" data-hisse="${m.hisse}"
+            <td class="num"><input type="number" step="any" class="inp-real inp-lot"
               value="${m.resmi_bakiye !== null && m.resmi_bakiye !== undefined ? m.resmi_bakiye : ''}" placeholder="Lot gir" /></td>
             <td class="num" style="${farkColor};font-weight:800;">${farkStr}</td>
             <td>${durumHtml}</td>
+            <td class="num">${ortStr}${temNot}</td>
+            <td class="num">${hisseTuru ? `<input type="number" step="any" class="inp-real inp-mal"
+              value="${m.resmi_ort_maliyet !== null && m.resmi_ort_maliyet !== undefined ? m.resmi_ort_maliyet : ''}" placeholder="Ort. maliyet" />` : `<span class="neu">-</span>`}</td>
+            <td>${malHtml}</td>
           </tr>`;
         }).join("");
       }
@@ -999,9 +1069,11 @@
     // ==========================================
     async function saveMutabakat() {
       if (!getToken()) { pendingAction = () => saveMutabakat(); openTokenModal(); return; }
-      const lines = ["ARACI_KURUM,HISSE,RESMI_BAKIYE"];
-      document.querySelectorAll(".inp-real").forEach(inp => {
-        lines.push(`${inp.dataset.kurum},${inp.dataset.hisse},${inp.value.trim()}`);
+      const lines = ["ARACI_KURUM,HISSE,RESMI_BAKIYE,RESMI_ORT_MALIYET"];
+      document.querySelectorAll("#auditTbody tr[data-hisse]").forEach(tr => {
+        const lotInp = tr.querySelector(".inp-lot");
+        const malInp = tr.querySelector(".inp-mal");
+        lines.push(`${tr.dataset.kurum},${tr.dataset.hisse},${lotInp ? lotInp.value.trim() : ""},${malInp ? malInp.value.trim() : ""}`);
       });
       document.getElementById("auditModal").classList.remove("open");
       setProgress("loading", "Mutabakat teyitleri GitHub'a kaydediliyor...");
@@ -1010,7 +1082,7 @@
         const prevSha = prevMeta ? prevMeta.sha : null;
         const path = "veriler/mutabakat.csv";
         const existing = await ghGetFile(path);
-        await ghPutFile(path, lines.join("\n") + "\n", "Lot mutabakatı güncellendi", existing ? existing.sha : null);
+        await ghPutFile(path, lines.join("\n") + "\n", "Lot ve maliyet mutabakatı güncellendi", existing ? existing.sha : null);
         await waitForRatesAndRefresh(prevSha, "Mutabakat teyitleri kaydedildi!");
       } catch (err) {
         setProgress("err", `Mutabakat kayıt hatası: ${err.message}`);
@@ -1105,7 +1177,7 @@
 
       if (tip.includes("SATIŞ")) {
         const net = allData
-          .filter(r => r.araci_kurum === kurum && r.hisse === hisse)
+          .filter(r => r.araci_kurum === kurum && r.hisse === hisse && r.islem_tipi !== "TEMETTÜ")
           .reduce((s, r) => s + (r.islem_tipi.includes("SATIŞ") ? -Number(r.lot) : Number(r.lot)), 0);
         if (lot > net + 0.005 &&
             !confirm(`${kurum} içinde ${hisse} için elde ${fmtTL(net, 2)} lot görünüyor. ${lot} lot satış yine de girilsin mi?`)) return;
@@ -1361,6 +1433,9 @@
       return oyakRowsToTx(tableRows, true);
     }
 
+    // İş Bankası / İş Yatırım hesap özeti.
+    // Üretilen satırlar: ALIŞ/SATIŞ (takas kaydı QA/QZ), HALKA ARZ (HX), hesap aktarımı (ZG), fon (MN)
+    // ve TEMETTÜ (RZ: "XXXX -TEMETTÜ ÖDEMESİ"). Temettü, pozisyon maliyetinden düşülmek üzere ayrı satır olarak kaydedilir.
     function parseIsbankPdfText(fullText) {
       const chunks = fullText.split(/(?=\d{2}\/\d{2}\/\d{4}-\d{2}:\d{2}:\d{2})/);
       const parseTr = (s) => parseFloat(s.replace(/\./g, "").replace(",", "."));
@@ -1371,9 +1446,10 @@
       const parsed = [];
       for (let c of chunks) {
         c = c.replace(/\s+/g, " ").trim();
-        const m = c.match(/^(\d{2}\/\d{2}\/\d{4})-\d{2}:\d{2}:\d{2}\s*(\d{8})\s*(Sistem|İşCep|İnternet|Diğer|Şube)\s*(-?[\d.]+,\d{2})\s*(-?[\d.]+,\d{2})\s*(-?[\d.]+,\d{2})?\s*(QA|QZ|HX|ZG|MN|QX|QY)\s*(.*)$/);
+        const m = c.match(/^(\d{2}\/\d{2}\/\d{4})-\d{2}:\d{2}:\d{2}\s*(\d{8})\s*(Sistem|İşCep|İnternet|Diğer|Şube)\s*(-?[\d.]+,\d{2})\s*(-?[\d.]+,\d{2})\s*(-?[\d.]+,\d{2})?\s*(QA|QZ|HX|ZG|MN|QX|QY|RZ)\s*(.*)$/);
         if (!m) continue;
-        parsed.push({ tarih: m[1], dt: toDateObj(m[1]), tutar: Math.abs(parseTr(m[4])), kod: m[7], acik: m[8].split(/Sayfa \d+|İşlem Tarihi|\(\*\) Bloke/)[0].trim() });
+        const tutarRaw = parseTr(m[4]);
+        parsed.push({ tarih: m[1], dt: toDateObj(m[1]), tutar: Math.abs(tutarRaw), tutarRaw, kod: m[7], acik: m[8].split(/Sayfa \d+|İşlem Tarihi|\(\*\) Bloke/)[0].trim() });
       }
 
       const orders = [];
@@ -1419,6 +1495,12 @@
           const fiyat = Math.abs(parseEn(fm[1])), lot = Math.abs(parseEn(am[1]));
           tx.push({ TARIH: dmyToIso(p.tarih), ARACI_KURUM: "İş Bankası", HISSE: cleanTicker(fmCode[1]),
             ISLEM_TIPI: p.acik.includes("ALIM") ? "FON ALIŞ" : "FON SATIŞ", LOT_SAYISI: numLot(lot), FIYAT: Number(fiyat.toFixed(6)), TOPLAM_DEGER: Number(p.tutar.toFixed(2)) });
+        } else if (p.kod === "RZ") {
+          // Temettü ödemesi: "FROTO -TEMETTÜ ÖDEMESİ % 260.950000" (tutar = hesaba geçen net tutar)
+          const hm = p.acik.match(/^([A-Z0-9]+)\s*-\s*TEMETT/i);
+          if (!hm || !(p.tutarRaw > 0)) continue;
+          tx.push({ TARIH: dmyToIso(p.tarih), ARACI_KURUM: "İş Bankası", HISSE: cleanTicker(hm[1]), ISLEM_TIPI: "TEMETTÜ",
+            LOT_SAYISI: 0, FIYAT: 0, TOPLAM_DEGER: Number(p.tutarRaw.toFixed(2)) });
         }
       }
       return tx;
@@ -1468,7 +1550,7 @@
       try {
         const prevMeta = await ghGetFile("veriler.json").catch(() => null);
         const prevSha = prevMeta ? prevMeta.sha : null;
-        let totalAdded = 0, totalSkipped = 0;
+        let totalAdded = 0, totalSkipped = 0, totalTemettu = 0;
 
         for (const file of files) {
           const ext = file.name.split(".").pop().toLowerCase();
@@ -1486,24 +1568,27 @@
           const yilTag = dates[0].slice(0, 4) === dates[dates.length - 1].slice(0, 4) ? dates[0].slice(0, 4) : `${dates[0].slice(0, 4)}_${dates[dates.length - 1].slice(0, 4)}`;
           const targetPath = `veriler/${kurumSlug}_${yilTag}.csv`;
 
-          // Mükerrer koruması: başka bir dosyada zaten bulunan işlemleri atla
+          // Mükerrer koruması: başka bir dosyada zaten bulunan işlemleri atla (temettülerde tutar da anahtara dahil)
           const digerler = allData.filter(r => r.kaynak !== targetPath);
-          const keyOf = (t, k, h, tip, lot, fiyat) => [t, k, h, tip, Number(lot).toFixed(4), Number(fiyat).toFixed(4)].join("|");
-          const mevcut = new Set(digerler.map(r => keyOf(r.tarih, r.araci_kurum, r.hisse, r.islem_tipi, r.lot_ham ?? r.lot, r.fiyat_ham ?? r.fiyat)));
-          const yeniRows = rows.filter(r => !mevcut.has(keyOf(r.TARIH, r.ARACI_KURUM, r.HISSE, r.ISLEM_TIPI, r.LOT_SAYISI, r.FIYAT)));
+          const keyOf = (t, k, h, tip, lot, fiyat, toplam) =>
+            [t, k, h, tip, Number(lot).toFixed(4), Number(fiyat).toFixed(4), tip === "TEMETTÜ" ? Number(toplam).toFixed(2) : ""].join("|");
+          const mevcut = new Set(digerler.map(r => keyOf(r.tarih, r.araci_kurum, r.hisse, r.islem_tipi, r.lot_ham ?? r.lot, r.fiyat_ham ?? r.fiyat, r.toplam_deger)));
+          const yeniRows = rows.filter(r => !mevcut.has(keyOf(r.TARIH, r.ARACI_KURUM, r.HISSE, r.ISLEM_TIPI, r.LOT_SAYISI, r.FIYAT, r.TOPLAM_DEGER)));
           totalSkipped += rows.length - yeniRows.length;
           if (!yeniRows.length) continue;
 
-          setProgress("loading", `GitHub'a yükleniyor: ${targetPath} (${yeniRows.length} işlem, ${rows.length - yeniRows.length} mükerrer atlandı)...`);
+          setProgress("loading", `GitHub'a yükleniyor: ${targetPath} (${yeniRows.length} kayıt, ${rows.length - yeniRows.length} mükerrer atlandı)...`);
           const existing = await ghGetFile(targetPath);
-          await ghPutFile(targetPath, rowsToCsv(yeniRows), `Otomatik yükleme: ${targetPath} (${yeniRows.length} işlem)`, existing ? existing.sha : null);
+          await ghPutFile(targetPath, rowsToCsv(yeniRows), `Otomatik yükleme: ${targetPath} (${yeniRows.length} kayıt)`, existing ? existing.sha : null);
           totalAdded += yeniRows.length;
+          totalTemettu += yeniRows.filter(r => r.ISLEM_TIPI === "TEMETTÜ").length;
         }
 
         if (totalAdded === 0) {
-          setProgress("done", `Yeni işlem yok: ${totalSkipped} işlem zaten kayıtlı, hiçbir şey yüklenmedi.`);
+          setProgress("done", `Yeni kayıt yok: ${totalSkipped} kayıt zaten mevcut, hiçbir şey yüklenmedi.`);
         } else {
-          await waitForRatesAndRefresh(prevSha, `${totalAdded} işlem yüklendi${totalSkipped ? ` (${totalSkipped} mükerrer atlandı)` : ""}!`);
+          const temNot = totalTemettu ? `, ${totalTemettu} temettü` : "";
+          await waitForRatesAndRefresh(prevSha, `${totalAdded} kayıt yüklendi${temNot}${totalSkipped ? ` (${totalSkipped} mükerrer atlandı)` : ""}!`);
         }
       } catch (err) {
         setProgress("err", `Hata: ${err.message}`);
