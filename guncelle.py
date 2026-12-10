@@ -1,26 +1,30 @@
 import glob
 import json
 import os
+import re
+import time
+import urllib.request
 from datetime import datetime, timedelta, timezone
 import pandas as pd
 import yfinance as yf
 
 ONS_TO_GRAM = 31.1034768
 RESERVED_FILES = {"bolunmeler.csv", "mutabakat.csv"}
+ISY_CACHE = os.path.join("veriler", "isy_bolunmeler.json")
+ISY_URL = (
+    "https://www.isyatirim.com.tr/_layouts/15/IsYatirim.Website/"
+    "StockInfo/CompanyInfoAjax.aspx/GetSermayeArttirimlari"
+)
 
-# Halka arz veya birleşme sonrası değişen hisse kodları
-KOD_ESLEME = {
-    "ENRYA": "ENERY",
-}
+KOD_ESLEME = {"ENRYA": "ENERY"}
 
-# Ekstrelerden resmi olarak teyit edilmiş bölünmeler (Yahoo Finance'te tarih/oran sapmasını önler)
 RESMI_BOLUNMELER_VARSAYILAN = [
     {"hisse": "INDES", "tarih": "2023-11-30", "oran": 3.3482105263, "kaynak": "Resmi Ekstre"},
     {"hisse": "AKSA", "tarih": "2024-07-24", "oran": 12.0, "kaynak": "Resmi Ekstre"},
     {"hisse": "FROTO", "tarih": "2025-05-07", "oran": 10.0, "kaynak": "Resmi Ekstre"},
 ]
 
-# 02.12.2026 tarihli İş Bankası resmi Kıymet Bakiye teyitleri (mutabakat.csv ile ezilebilir)
+RESMI_BAKIYE_TARIHI = "2026-12-02"
 RESMI_BAKIYE_VARSAYILAN = {
     ("İş Bankası", "AKSA"): 1228.0,
     ("İş Bankası", "ANHYT"): 55.0,
@@ -39,7 +43,6 @@ RESMI_BAKIYE_VARSAYILAN = {
 
 
 def is_ruchan(hisse: str, all_tickers: set) -> bool:
-    """5 harfli normal hisseleri (ISDMR, KLSER, DOFER vb.) korur; yalnızca gerçek rüçhan kuponlarını (HEKTSR vb.) ayırır."""
     h = str(hisse).strip().upper()
     if len(h) == 6 and h.endswith("R"):
         return True
@@ -49,20 +52,12 @@ def is_ruchan(hisse: str, all_tickers: set) -> bool:
 
 
 def get_close_series(ticker: str, start_str: str, end_str: str) -> pd.Series:
-    df = yf.download(
-        ticker,
-        start=start_str,
-        end=end_str,
-        auto_adjust=True,
-        progress=False,
-    )
+    df = yf.download(ticker, start=start_str, end=end_str, auto_adjust=True, progress=False)
     if df is None or df.empty:
         raise RuntimeError(f"{ticker} verisi çekilemedi.")
-
     close = df["Close"]
     if isinstance(close, pd.DataFrame):
         close = close.iloc[:, 0]
-
     close = close.dropna()
     close.index = pd.to_datetime(close.index).tz_localize(None).normalize()
     close = close[~close.index.duplicated(keep="last")].sort_index()
@@ -70,7 +65,6 @@ def get_close_series(ticker: str, start_str: str, end_str: str) -> pd.Series:
 
 
 def fetch_latest_stock_prices(tickers: list) -> dict:
-    """Aktif BIST hisselerinin en güncel kapanış fiyatlarını toplu olarak çeker."""
     prices = {}
     unique_tickers = sorted(set(t for t in tickers if t))
     if not unique_tickers:
@@ -78,13 +72,7 @@ def fetch_latest_stock_prices(tickers: list) -> dict:
 
     yf_symbols = [f"{t}.IS" for t in unique_tickers]
     try:
-        df = yf.download(
-            yf_symbols,
-            period="10d",
-            auto_adjust=False,
-            progress=False,
-            group_by="ticker",
-        )
+        df = yf.download(yf_symbols, period="10d", auto_adjust=False, progress=False, group_by="ticker")
         if df is not None and not df.empty:
             if len(yf_symbols) == 1:
                 close = df["Close"].dropna()
@@ -103,7 +91,6 @@ def fetch_latest_stock_prices(tickers: list) -> dict:
     except Exception as exc:
         print(f"Toplu fiyat indirme hatası: {exc}")
 
-    # Toplu indirmede boş kalanları tekil dene
     for t in unique_tickers:
         if t in prices:
             continue
@@ -115,7 +102,6 @@ def fetch_latest_stock_prices(tickers: list) -> dict:
                     prices[t] = round(float(close.iloc[-1]), 4)
         except Exception:
             continue
-
     return prices
 
 
@@ -173,22 +159,15 @@ def load_all_csv_files() -> pd.DataFrame:
             df = pd.read_csv(path, encoding="utf-8-sig")
         except UnicodeDecodeError:
             df = pd.read_csv(path, encoding="cp1254")
-
         if df.empty:
             continue
 
         col_map = {}
         for c in df.columns:
             key = (
-                str(c)
-                .strip()
-                .upper()
-                .replace("İ", "I")
-                .replace("Ş", "S")
-                .replace("Ğ", "G")
-                .replace("Ü", "U")
-                .replace("Ö", "O")
-                .replace("Ç", "C")
+                str(c).strip().upper()
+                .replace("İ", "I").replace("Ş", "S").replace("Ğ", "G")
+                .replace("Ü", "U").replace("Ö", "O").replace("Ç", "C")
                 .replace(" ", "_")
             )
             col_map[c] = key
@@ -206,19 +185,9 @@ def load_all_csv_files() -> pd.DataFrame:
 
     if not frames:
         return pd.DataFrame(
-            columns=[
-                "TARIH",
-                "ARACI_KURUM",
-                "HISSE",
-                "ISLEM_TIPI",
-                "LOT_SAYISI",
-                "FIYAT",
-                "TOPLAM_DEGER",
-                "KAYNAK",
-                "SATIR_NO",
-            ]
+            columns=["TARIH", "ARACI_KURUM", "HISSE", "ISLEM_TIPI", "LOT_SAYISI",
+                     "FIYAT", "TOPLAM_DEGER", "KAYNAK", "SATIR_NO"]
         )
-
     return pd.concat(frames, ignore_index=True)
 
 
@@ -241,12 +210,7 @@ def load_manual_splits() -> list:
             dt = parse_flexible_date(r["TARIH"]).strftime("%Y-%m-%d")
             oran = parse_flexible_num(r["ORAN"])
             if hisse and oran > 0:
-                out.append({
-                    "hisse": hisse,
-                    "tarih": dt,
-                    "oran": float(oran),
-                    "kaynak": "Manuel",
-                })
+                out.append({"hisse": hisse, "tarih": dt, "oran": float(oran), "kaynak": "Manuel"})
         except Exception:
             continue
     return out
@@ -279,6 +243,131 @@ def load_manual_mutabakat() -> dict:
     return res
 
 
+# ==========================================
+# İŞ YATIRIM BÖLÜNME KAYNAĞI (+ kalıcı önbellek)
+# ==========================================
+def _norm_key(k: str) -> str:
+    return (str(k).upper().replace("İ", "I").replace("Ü", "U").replace("Ş", "S")
+            .replace("Ğ", "G").replace("Ö", "O").replace("Ç", "C"))
+
+
+def _isy_parse_date(v):
+    if v is None or v == "":
+        return None
+    s = str(v)
+    m = re.search(r"/Date\((-?\d+)", s)
+    if m:
+        return pd.Timestamp(int(m.group(1)), unit="ms").normalize()
+    try:
+        return parse_flexible_date(s[:10] if re.match(r"\d{4}-\d{2}-\d{2}", s) else s)
+    except Exception:
+        return None
+
+
+def _isy_num(v) -> float:
+    try:
+        return float(parse_flexible_num(v)) if v is not None else 0.0
+    except Exception:
+        return 0.0
+
+
+def _isy_post(hisse: str) -> list:
+    payload = json.dumps({
+        "hisseKodu": hisse, "hisseTanimKodu": "", "yil": 0,
+        "zaman": "HEPSI", "endeksKodu": "09", "sektorKodu": "",
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        ISY_URL, data=payload, method="POST",
+        headers={
+            "Content-Type": "application/json; charset=UTF-8",
+            "User-Agent": "Mozilla/5.0",
+            "Referer": "https://www.isyatirim.com.tr/",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=25) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    d = data.get("d", data)
+    if isinstance(d, str):
+        d = json.loads(d)
+    return d if isinstance(d, list) else []
+
+
+def _isy_extract_splits(records: list, hisse: str, debug: dict) -> list:
+    """Bedelsiz (İK + Temettü) oranlarından çarpan üretir. Nakit temettü ve bedelli çarpana girmez."""
+    out = []
+    for rec in records:
+        if not isinstance(rec, dict):
+            continue
+        keys = {_norm_key(k): v for k, v in rec.items()}
+        if not debug.get("ornek_alanlar"):
+            debug["ornek_alanlar"] = list(rec.keys())
+
+        dt = None
+        for k, v in keys.items():
+            if "TARIH" in k:
+                dt = _isy_parse_date(v)
+                if dt is not None:
+                    break
+        ik = tem = 0.0
+        for k, v in keys.items():
+            if "BEDELSIZ" in k and "TEMETTU" in k:
+                tem = max(tem, _isy_num(v))
+            elif "BEDELSIZ" in k and "ORAN" in k:
+                ik = max(ik, _isy_num(v))
+            elif "BEDELSIZ" in k and ("IK" in k or "ARTIRIM" in k) and not ik:
+                ik = _isy_num(v)
+        toplam = ik + tem
+        if dt is not None and toplam > 0:
+            out.append({
+                "hisse": hisse,
+                "tarih": dt.strftime("%Y-%m-%d"),
+                "oran": round(1.0 + toplam / 100.0, 8),
+                "kaynak": "İş Yatırım",
+            })
+    return out
+
+
+def fetch_isy_splits(tickers: list):
+    """Dönüş: (bölünme listesi, başarıyla sorgulanan hisseler). Başarısızlıkta önbellekteki son iyi kopya kullanılır."""
+    cache = {}
+    if os.path.exists(ISY_CACHE):
+        try:
+            with open(ISY_CACHE, "r", encoding="utf-8") as f:
+                cache = json.load(f)
+        except Exception:
+            cache = {}
+
+    all_splits, ok_set, debug = [], set(), {}
+    for hisse in sorted(set(tickers)):
+        try:
+            recs = _isy_post(hisse)
+            sp = _isy_extract_splits(recs, hisse, debug)
+            cache[hisse] = {"guncelleme": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "bolunmeler": sp, "kayit": len(recs)}
+            if recs:
+                ok_set.add(hisse)
+            time.sleep(0.4)
+        except Exception as exc:
+            print(f"İş Yatırım sorgusu başarısız ({hisse}): {exc} -> önbellek kullanılıyor")
+        entry = cache.get(hisse)
+        if entry:
+            all_splits.extend(entry.get("bolunmeler", []))
+            if hisse not in ok_set and entry.get("kayit", 0) > 0:
+                ok_set.add(hisse)
+
+    if debug.get("ornek_alanlar"):
+        print("İş Yatırım alan adları:", debug["ornek_alanlar"])
+    elif tickers:
+        print("UYARI: İş Yatırım hiç kayıt döndürmedi, Yahoo yedeği kullanılacak.")
+
+    try:
+        os.makedirs("veriler", exist_ok=True)
+        with open(ISY_CACHE, "w", encoding="utf-8") as f:
+            json.dump(cache, f, ensure_ascii=False, indent=1)
+    except Exception as exc:
+        print(f"Önbellek yazılamadı: {exc}")
+    return all_splits, ok_set
+
+
 def fetch_yahoo_splits(tickers: list, min_dt: pd.Timestamp) -> list:
     yahoo_list = []
     for hisse in sorted(set(tickers)):
@@ -292,51 +381,56 @@ def fetch_yahoo_splits(tickers: list, min_dt: pd.Timestamp) -> list:
                 ratio_f = float(ratio)
                 if dt >= min_dt and ratio_f > 0 and abs(ratio_f - 1.0) > 1e-4:
                     yahoo_list.append({
-                        "hisse": hisse,
-                        "tarih": dt.strftime("%Y-%m-%d"),
-                        "oran": round(ratio_f, 8),
-                        "kaynak": "Yahoo Finance",
+                        "hisse": hisse, "tarih": dt.strftime("%Y-%m-%d"),
+                        "oran": round(ratio_f, 8), "kaynak": "Yahoo Finance",
                     })
         except Exception as exc:
             print(f"Bölünme sorgusu atlandı ({hisse}): {exc}")
     return yahoo_list
 
 
-def merge_splits(manual_splits: list, default_splits: list, yahoo_splits: list, active_tickers: set) -> list:
-    """Öncelik sırası: Manuel > Resmi Ekstre > Yahoo Finance. Aynı hisse ±14 gün içindeyse tekilleştirilir."""
+def merge_splits(manual, default, isy, yahoo, active_tickers, isy_ok, uyarilar):
+    """Öncelik: Manuel > Resmi Ekstre > İş Yatırım > Yahoo (yalnızca yedek). ±14 gün içindeki aynı hisse tekilleştirilir."""
     merged = []
 
-    def already_exists(hisse: str, dt_str: str) -> bool:
+    def find_near(hisse, dt_str):
         dt = pd.Timestamp(dt_str)
         for item in merged:
             if item["hisse"] == hisse and abs((pd.Timestamp(item["tarih"]) - dt).days) <= 14:
-                return True
-        return False
+                return item
+        return None
 
-    for group in (manual_splits, default_splits, yahoo_splits):
+    for group in (manual, default, isy, yahoo):
         for sp in group:
             if sp["hisse"] not in active_tickers and sp["kaynak"] != "Manuel":
                 continue
-            if not already_exists(sp["hisse"], sp["tarih"]):
+            near = find_near(sp["hisse"], sp["tarih"])
+            if near is None:
+                # Yahoo, İş Yatırım'ın başarıyla sorgulandığı hissede yeni bölünme uyduramaz
+                if sp["kaynak"] == "Yahoo Finance" and sp["hisse"] in isy_ok:
+                    uyarilar.append(f"{sp['hisse']} {sp['tarih']}: Yahoo ×{sp['oran']} diyor, İş Yatırım'da yok (yok sayıldı)")
+                    continue
                 merged.append(sp)
+            elif abs(near["oran"] - sp["oran"]) / max(near["oran"], 1e-9) > 0.02:
+                uyarilar.append(
+                    f"{sp['hisse']} {sp['tarih']}: {near['kaynak']} ×{round(near['oran'], 4)} ≠ {sp['kaynak']} ×{round(sp['oran'], 4)}"
+                )
 
     final_list = []
     for sp in merged:
         if abs(sp["oran"] - 1.0) <= 1e-4:
             continue
         final_list.append({
-            "hisse": sp["hisse"],
-            "tarih": sp["tarih"],
+            "hisse": sp["hisse"], "tarih": sp["tarih"],
             "oran": round(float(sp["oran"]), 6),
             "yuzde": round((float(sp["oran"]) - 1.0) * 100.0, 2),
             "kaynak": sp["kaynak"],
         })
-
     final_list.sort(key=lambda x: (x["tarih"], x["hisse"]), reverse=True)
     return final_list
 
 
-def get_post_split_ref_price(hisse: str, split_dt: pd.Timestamp, cache: dict):
+def get_post_split_ref_price(hisse, split_dt, cache):
     key = (hisse, split_dt.strftime("%Y-%m-%d"))
     if key in cache:
         return cache[key]
@@ -359,21 +453,11 @@ def main():
     if df.empty:
         cikti = {
             "son_guncelleme": datetime.now(timezone(timedelta(hours=3))).strftime("%d.%m.%Y %H:%M"),
-            "toplam_islem": 0,
-            "guncel_dolar": 0,
-            "guncel_gr_altin": 0,
-            "guncel_fiyatlar": {},
-            "dosyalar": [],
-            "bolunmeler": [],
-            "mutabakat": [],
-            "kontrol_ozet": {
-                "toplam_pozisyon": 0,
-                "tutan": 0,
-                "farkli": 0,
-                "negatif": 0,
-                "bekleyen": 0,
-                "tutar_hatasi": 0,
-            },
+            "toplam_islem": 0, "guncel_dolar": 0, "guncel_gr_altin": 0,
+            "guncel_fiyatlar": {}, "dosyalar": [], "bolunmeler": [], "mutabakat": [],
+            "bolunme_uyarilari": [], "resmi_bakiye_tarihi": RESMI_BAKIYE_TARIHI,
+            "kontrol_ozet": {"toplam_pozisyon": 0, "tutan": 0, "farkli": 0, "negatif": 0,
+                             "bekleyen": 0, "tutar_hatasi": 0},
             "islemler": [],
         }
         with open("veriler.json", "w", encoding="utf-8") as f:
@@ -388,6 +472,7 @@ def main():
     df["LOT_NUM"] = df["LOT_SAYISI"].apply(parse_flexible_num)
     df["FIYAT_NUM"] = df["FIYAT"].apply(parse_flexible_num)
 
+    # Toplam değer boşsa veya 0 ise (manuel girişler dahil) lot × fiyat
     if "TOPLAM_DEGER" in df.columns:
         df["TOPLAM_NUM"] = df["TOPLAM_DEGER"].apply(parse_flexible_num)
         zero_mask = df["TOPLAM_NUM"] == 0
@@ -402,7 +487,6 @@ def main():
 
     all_ticker_set = set(df["HISSE"].unique().tolist())
 
-    # 1) Günlük USD/TRY ve Gram Altın (TL) serileri
     min_dt = df["TARIH_DT"].min() - timedelta(days=10)
     today_dt = pd.Timestamp.utcnow().tz_localize(None).normalize()
     max_dt = max(df["TARIH_DT"].max(), today_dt)
@@ -418,15 +502,18 @@ def main():
     guncel_dolar = round(float(usd_series.iloc[-1]), 4)
     guncel_gr_altin = round(float(gram_altin_series.iloc[-1]), 2)
 
-    # 2) Bölünmeleri çek ve birleştir (yalnızca hisse senetleri, fonlar ve gerçek rüçhanlar hariç)
+    # Bölünmeler: hisse listesi her çalıştırmada tüm işlemlerden (ekstre + manuel) türetilir
     stock_mask = (~df["ISLEM_TIPI"].str.contains("FON", na=False)) & (
         ~df["HISSE"].apply(lambda h: is_ruchan(h, all_ticker_set))
     )
     stock_tickers = sorted(df.loc[stock_mask, "HISSE"].unique().tolist())
+    uyarilar = []
 
     manual_splits = load_manual_splits()
+    isy_splits, isy_ok = fetch_isy_splits(stock_tickers)
     yahoo_splits = fetch_yahoo_splits(stock_tickers, df["TARIH_DT"].min())
-    bolunmeler = merge_splits(manual_splits, RESMI_BOLUNMELER_VARSAYILAN, yahoo_splits, set(stock_tickers))
+    bolunmeler = merge_splits(manual_splits, RESMI_BOLUNMELER_VARSAYILAN, isy_splits,
+                              yahoo_splits, set(stock_tickers), isy_ok, uyarilar)
 
     splits_by_ticker = {}
     for sp in bolunmeler:
@@ -434,7 +521,6 @@ def main():
 
     ref_price_cache = {}
     kayitlar = []
-    tutar_hatasi = 0
 
     for _, row in df.iterrows():
         dt = row["TARIH_DT"]
@@ -449,8 +535,9 @@ def main():
             for s_dt, s_ratio in splits_by_ticker[hisse]:
                 day_diff = (s_dt - dt).days
                 if day_diff > 3:
-                    mult *= s_ratio
+                    mult *= s_ratio  # işlemden sonraki bölünme -> uygula
                 elif -3 <= day_diff <= 3:
+                    # sınır bölge: fiyat bölünme öncesi mi sonrası mı?
                     ref_p = get_post_split_ref_price(hisse, s_dt, ref_price_cache)
                     if ref_p and ref_p > 0 and fiyat_ham > 0:
                         err_without = abs(fiyat_ham - ref_p) / ref_p
@@ -459,14 +546,10 @@ def main():
                             mult *= s_ratio
                     elif day_diff > 0:
                         mult *= s_ratio
+                # day_diff < -3: bölünme işlemden önce -> dokunma
 
         lot_adj = lot_ham * mult
         fiyat_adj = (fiyat_ham / mult) if mult > 0 else fiyat_ham
-
-        ham_carpim = lot_ham * fiyat_ham
-        adj_carpim = lot_adj * fiyat_adj
-        if ham_carpim > 0 and abs(adj_carpim - ham_carpim) / ham_carpim > 0.005:
-            tutar_hatasi += 1
 
         dolar_tl = round(float(usd_series.loc[dt]), 4)
         gr_altin_tl = round(float(gram_altin_series.loc[dt]), 2)
@@ -490,7 +573,7 @@ def main():
             "satir_no": int(row["SATIR_NO"]),
         })
 
-    # 3) Kurum + Hisse bazlı Mutabakat (Kontrol) Tablosu ve aktif hisse listesi
+    # Kurum + Hisse bazlı mutabakat
     resmi_map = load_manual_mutabakat()
     df_k = pd.DataFrame(kayitlar)
     df_k["SIGN"] = df_k["islem_tipi"].apply(lambda x: -1.0 if "SATIŞ" in x else 1.0)
@@ -547,16 +630,11 @@ def main():
     durum_sira = {"NEGATIF": 0, "FARK_VAR": 1, "BEKLIYOR": 2, "TUTUYOR": 3}
     mutabakat.sort(key=lambda x: (durum_sira.get(x["durum"], 9), x["araci_kurum"], x["hisse"]))
 
-    # 4) Aktif hisselerin güncel kapanış fiyatlarını çek
     guncel_fiyatlar = fetch_latest_stock_prices(list(aktif_hisseler))
 
     dosya_ozet = (
         df.groupby("KAYNAK")
-        .agg(
-            adet=("TARIH_ISO", "count"),
-            ilk_tarih=("TARIH_ISO", "min"),
-            son_tarih=("TARIH_ISO", "max"),
-        )
+        .agg(adet=("TARIH_ISO", "count"), ilk_tarih=("TARIH_ISO", "min"), son_tarih=("TARIH_ISO", "max"))
         .reset_index()
         .to_dict(orient="records")
     )
@@ -570,6 +648,8 @@ def main():
         "guncel_fiyatlar": guncel_fiyatlar,
         "dosyalar": dosya_ozet,
         "bolunmeler": bolunmeler,
+        "bolunme_uyarilari": uyarilar,
+        "resmi_bakiye_tarihi": RESMI_BAKIYE_TARIHI,
         "mutabakat": mutabakat,
         "kontrol_ozet": {
             "toplam_pozisyon": len(mutabakat),
@@ -577,7 +657,8 @@ def main():
             "farkli": farkli,
             "negatif": negatif,
             "bekleyen": bekleyen,
-            "tutar_hatasi": tutar_hatasi,
+            # Eski sahte "matematik" sayacı yerine: kaynaklar arası bölünme çelişkisi sayısı
+            "tutar_hatasi": len(uyarilar),
         },
         "islemler": kayitlar,
     }
@@ -585,8 +666,11 @@ def main():
     with open("veriler.json", "w", encoding="utf-8") as f:
         json.dump(cikti, f, ensure_ascii=False, separators=(",", ":"))
 
+    for u in uyarilar:
+        print("BÖLÜNME UYARISI:", u)
     print(
-        f"Başarılı: {len(kayitlar)} işlem, {len(bolunmeler)} bölünme, {len(guncel_fiyatlar)} güncel fiyat | "
+        f"Başarılı: {len(kayitlar)} işlem, {len(bolunmeler)} bölünme "
+        f"(İş Yatırım: {len(isy_ok)} hisse), {len(guncel_fiyatlar)} güncel fiyat | "
         f"Mutabakat: {tutan} tutan, {farkli} fark, {negatif} negatif, {bekleyen} bekleyen."
     )
 
