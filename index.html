@@ -1306,7 +1306,12 @@
       if (s.includes(",") && s.includes(".")) {
         s = s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
       } else if (s.includes(",")) {
-        s = s.replace(",", ".");
+        const parts = s.split(",");
+        if (parts.length >= 2 && parts[parts.length - 1].length === 3 && /^\d+$/.test(parts[parts.length - 1])) {
+          s = s.replace(/,/g, "");
+        } else {
+          s = s.replace(",", ".");
+        }
       }
       return parseFloat(s) || 0;
     }
@@ -1349,7 +1354,7 @@
         const borc = parseFlexNum(row[cBorc]);
         const alacak = parseFlexNum(row[cAlacak]);
 
-        const mHs = acik.match(/^(\d{2})[./](\d{2})[./](\d{4})\s+Ref\s*=\s*\S+\s+(HA|HS)\s+([\d.,]+)\s*[xX×]\s*([\d.,]+)\s+([A-Z0-9]+)(?:\.E)?/);
+        const mHs = acik.match(/^(\d{2})[./](\d{2})[./](\d{4})\s+Ref\s*=\s*\S+\s+(HA|HS)\s+([\d.,]+)\s*[xX×]\s*([\d.,]+)\s+([A-Z][A-Z0-9]{1,8})(?:\.E)?\b/);
         if (mHs) {
           const [, dd, mm, yyyy, kod, fiyatS, lotS, hisse] = mHs;
           const fiyat = parseFlexNum(fiyatS);
@@ -1368,13 +1373,15 @@
           continue;
         }
 
-        const mFon = acik.match(/^([\d.,]+)\s+liradan\s+([\d.,]+)\s+pay\s+([A-Z0-9]+)\s*-/i);
+        const mFon = acik.match(/^([\d.,]+)\s+liradan\s+([\d.,]+)\s+pay\s+([A-Z][A-Z0-9]{1,8})\s*-/i);
         if (mFon) {
           const fiyat = parseFlexNum(mFon[1]);
           const lot = parseFlexNum(mFon[2]);
           const fon = cleanTicker(mFon[3]);
           const tip = alacak > 0 ? "FON SATIŞ" : "FON ALIŞ";
-          const tutar = alacak > 0 ? alacak : borc;
+          const calc = Number((lot * fiyat).toFixed(2));
+          const colVal = alacak > 0 ? alacak : borc;
+          const tutar = (colVal > 0 && Math.abs(colVal - calc) / Math.max(calc, 1) < 0.05) ? colVal : calc;
           tx.push({
             TARIH: takasIso,
             ARACI_KURUM: "Oyak Yatırım",
@@ -1387,9 +1394,9 @@
           continue;
         }
 
-        const mHa1 = acik.match(/^(\d+)\s+(\d+)\s+adet\s+([A-Z0-9]+)\s+Halka Arz Tahsil/i);
-        const mHa2 = acik.match(/^(\d+)\s*:\s*talep numaralı\s+([A-Z0-9]+)\s+Halka Arz Tahsilat[ıi],\s*(\d+)\s+adet/i);
-        const mIade = acik.match(/^(\d+)\s+.*\s+(\d+)\s+([A-Z0-9]+)\s+için iade/i);
+        const mHa1 = acik.match(/^(\d+)\s+(\d+)\s+adet\s+([A-Z][A-Z0-9]{1,8})\s+Halka Arz Tahsil/i);
+        const mHa2 = acik.match(/^(\d+)\s*:\s*talep numaralı\s+([A-Z][A-Z0-9]{1,8})\s+Halka Arz Tahsilat[ıi],\s*(\d+)\s+adet/i);
+        const mIade = acik.match(/^(\d+)\s+.*\s+(\d+)\s+([A-Z][A-Z0-9]{1,8})\s+için iade/i);
         if (mHa1) {
           haTahsil[mHa1[1]] = { tarih: takasIso, hisse: cleanTicker(mHa1[3]), talepLot: parseFloat(mHa1[2]), tahsil: borc };
         } else if (mHa2) {
@@ -1419,57 +1426,115 @@
       return tx;
     }
 
-    // PDF'ten hem düz metin hem koordinata göre görsel satırları çıkarır
+    // PDF'ten sayfa bazlı koordinatlı öğeleri (x, y, width, str) ve düz metni çıkarır
     async function extractPdfContent(arrayBuffer) {
       const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
       let fullText = "";
-      const visualLines = [];
+      const pages = [];
 
       for (let p = 1; p <= pdf.numPages; p++) {
         const page = await pdf.getPage(p);
         const tc = await page.getTextContent();
         fullText += tc.items.map(it => it.str).join(" ") + "\n";
 
-        const buckets = [];
+        const pageItems = [];
         for (const it of tc.items) {
           const str = (it.str || "").trim();
           if (!str) continue;
           const x = it.transform ? it.transform[4] : 0;
           const y = it.transform ? it.transform[5] : 0;
-          let bucket = buckets.find(b => Math.abs(b.y - y) <= 4);
-          if (!bucket) {
-            bucket = { y, items: [] };
-            buckets.push(bucket);
-          }
-          bucket.items.push({ x, str });
+          const w = it.width || 0;
+          pageItems.push({ x, y, w, str });
         }
-        buckets.sort((a, b) => b.y - a.y);
-        for (const b of buckets) {
-          b.items.sort((a, c) => a.x - c.x);
-          const line = b.items.map(i => i.str).join(" ").replace(/\s+/g, " ").trim();
-          if (line) visualLines.push(line);
-        }
+        pages.push(pageItems);
       }
-      return { fullText, visualLines };
+      return { fullText, pages };
     }
 
-    function parseOyakPdfLines(visualLines, fullText) {
-      // Başlık/altbilgi satırlarını ele, alt satıra taşan açıklamaları önceki satıra birleştir
-      const headerNoise = /^(Oyak Yatırım Menkul|Ayazağa Mahallesi|HESAP EKSTRESİ|Dönem\s*:|Hesap No\s*:|Vergi No|HesapNo\s+HesapTipi|Sayfa\s+\d+|Sn\s*:|Tarih\s*:)/i;
-      const records = [];
-      for (const rawLine of visualLines) {
-        const line = rawLine.trim();
-        if (!line || headerNoise.test(line)) continue;
-        const startsNew =
-          /^\d{4,}-\d{2,}\s+/.test(line) ||
-          /^Cari\s+\d{2}[./]\d{2}[./]\d{4}/i.test(line) ||
-          /^\d{2}[./]\d{2}[./]\d{4}\s+\d{2}[./]\d{2}[./]\d{4}\s+Ref\s*=/i.test(line) ||
-          /^\d{2}[./]\d{2}[./]\d{4}\s+Ref\s*=/i.test(line);
+    // Oyak PDF Sütun-Koordinat Ayrıştırıcısı (Taşan açıklamaları ve sayfa geçişlerini eksiksiz birleştirir)
+    function parseOyakPdfPages(pages) {
+      const tableRows = [];
+      let bounds = null;
 
-        if (startsNew || records.length === 0) {
-          records.push(line);
-        } else {
-          records[records.length - 1] += " " + line;
+      for (const pageItems of pages) {
+        const buckets = [];
+        for (const it of pageItems) {
+          let b = buckets.find(bk => Math.abs(bk.y - it.y) <= 4.5);
+          if (!b) {
+            b = { y: it.y, items: [] };
+            buckets.push(b);
+          }
+          b.items.push(it);
+        }
+        buckets.sort((a, b) => b.y - a.y);
+
+        let headerY = null;
+        for (const b of buckets) {
+          b.items.sort((a, c) => a.x - c.x);
+          const joined = b.items.map(i => i.str).join(" ");
+          if (joined.includes("Açıklama") && (joined.includes("Borç") || joined.includes("Alacak"))) {
+            headerY = b.y;
+            const itTarih = b.items.find(i => /^Tarih$/i.test(i.str));
+            const itAcik = b.items.find(i => i.str.includes("Açıklama"));
+            const itBorc = b.items.find(i => i.str.includes("Borç"));
+            const itAlacak = b.items.find(i => i.str.includes("Alacak"));
+            const itBakiye = b.items.find(i => i.str.includes("Bakiye"));
+
+            const xTarih = itTarih ? itTarih.x : 133;
+            const xAcik = itAcik ? itAcik.x : 181;
+            const xBorc = itBorc ? itBorc.x : 399;
+            const rBorc = itBorc ? (itBorc.x + (itBorc.w || 49)) : 448;
+            const rAlacak = itAlacak ? (itAlacak.x + (itAlacak.w || 58)) : 520;
+            const rBakiye = itBakiye ? (itBakiye.x + (itBakiye.w || 29)) : 587;
+
+            bounds = {
+              bTarih: xTarih - 8,
+              bAcik: xAcik - 8,
+              bBorc: xBorc - 12,
+              midBorcAlacak: (rBorc + rAlacak) / 2,
+              midAlacakBakiye: (rAlacak + rBakiye) / 2,
+            };
+            break;
+          }
+        }
+
+        if (headerY === null || !bounds) continue;
+
+        for (const b of buckets) {
+          if (b.y >= headerY - 2) continue;
+          b.items.sort((a, c) => a.x - c.x);
+
+          const cHesap = [], cTarih = [], cAcik = [], cBorc = [], cAlacak = [];
+          for (const it of b.items) {
+            if (it.x < bounds.bTarih) {
+              cHesap.push(it.str);
+            } else if (it.x < bounds.bAcik) {
+              cTarih.push(it.str);
+            } else if (it.x < bounds.bBorc) {
+              cAcik.push(it.str);
+            } else {
+              const rx = it.x + (it.w || 0);
+              if (rx <= bounds.midBorcAlacak) cBorc.push(it.str);
+              else if (rx <= bounds.midAlacakBakiye) cAlacak.push(it.str);
+            }
+          }
+
+          const hesapS = cHesap.join(" ").trim();
+          const tarihS = cTarih.join(" ").trim();
+          const acikS = cAcik.join(" ").trim();
+          const borcS = cBorc.join(" ").trim();
+          const alacakS = cAlacak.join(" ").trim();
+
+          if (/^\d{2}[./]\d{2}[./]\d{4}$/.test(tarihS) || (hesapS && (borcS || alacakS))) {
+            tableRows.push({
+              tarihIso: excelDateToIso(tarihS),
+              acik: acikS,
+              borc: Math.abs(parseFlexNum(borcS)),
+              alacak: Math.abs(parseFlexNum(alacakS)),
+            });
+          } else if (acikS && tableRows.length > 0) {
+            tableRows[tableRows.length - 1].acik = (tableRows[tableRows.length - 1].acik + " " + acikS).trim();
+          }
         }
       }
 
@@ -1477,39 +1542,18 @@
       const haTahsil = {};
       const haIade = {};
 
-      function extractTrailingBorcAlacak(rec) {
-        // Satır sonundaki Borç, Alacak, Bakiye tutarlarını çek (ör: 1.508,00 0,00 -1.508,00)
-        const matches = rec.match(/-?\d{1,3}(?:\.\d{3})*,\d{2}|-?\d+\.\d{2}(?!\d)/g) || [];
-        if (matches.length >= 3) {
-          return {
-            borc: Math.abs(parseFlexNum(matches[matches.length - 3])),
-            alacak: Math.abs(parseFlexNum(matches[matches.length - 2])),
-          };
-        }
-        if (matches.length === 2) {
-          return {
-            borc: Math.abs(parseFlexNum(matches[0])),
-            alacak: Math.abs(parseFlexNum(matches[1])),
-          };
-        }
-        return { borc: 0, alacak: 0 };
-      }
-
-      for (const rec of records) {
-        const pref = rec.match(/^(?:\d{4,}-\d{2,}\s+)?(?:Cari\s+)?(\d{2}[./]\d{2}[./]\d{4})\s+(.*)$/i);
-        const takasIso = pref ? excelDateToIso(pref[1]) : "";
-        const body = pref ? pref[2] : rec;
-        const { borc, alacak } = extractTrailingBorcAlacak(rec);
+      for (const r of tableRows) {
+        const acik = r.acik.replace(/\s+/g, " ").trim();
 
         // 1) Hisse Alış / Satış (HA / HS)
-        const mHs = rec.match(/(\d{2})[./](\d{2})[./](\d{4})\s+Ref\s*=\s*\S+\s+(HA|HS)\s+([\d.,]+)\s*[xX×]\s*([\d.,]+)\s+([A-Z0-9]+)(?:\.E)?\b/);
+        const mHs = acik.match(/^(\d{2})[./](\d{2})[./](\d{4})\s+Ref\s*=\s*\S+\s+(HA|HS)\s+([\d.,]+)\s*[xX×]\s*([\d.,]+)\s+([A-Z][A-Z0-9]{1,8})(?:\.E)?\b/);
         if (mHs) {
           const [, dd, mm, yyyy, kod, fiyatS, lotS, hisse] = mHs;
           const fiyat = parseFlexNum(fiyatS);
           const lot = parseFlexNum(lotS);
           const tip = kod === "HA" ? "ALIŞ" : "SATIŞ";
           const calc = Number((lot * fiyat).toFixed(2));
-          const colVal = kod === "HA" ? borc : alacak;
+          const colVal = kod === "HA" ? r.borc : r.alacak;
           const tutar = (colVal > 0 && Math.abs(colVal - calc) / Math.max(calc, 1) < 0.05) ? colVal : calc;
           tx.push({
             TARIH: `${yyyy}-${mm}-${dd}`,
@@ -1524,15 +1568,17 @@
         }
 
         // 2) Yatırım Fonu (GGK vb.)
-        const mFon = body.match(/([\d.,]+)\s+liradan\s+([\d.,]+)\s+pay\s+([A-Z0-9]+)\s*-/i);
-        if (mFon && takasIso) {
+        const mFon = acik.match(/^([\d.,]+)\s+liradan\s+([\d.,]+)\s+pay\s+([A-Z][A-Z0-9]{1,8})\s*-/i);
+        if (mFon && r.tarihIso) {
           const fiyat = parseFlexNum(mFon[1]);
           const lot = parseFlexNum(mFon[2]);
           const fon = cleanTicker(mFon[3]);
-          const tip = alacak > 0 ? "FON SATIŞ" : "FON ALIŞ";
-          const tutar = (alacak > 0 ? alacak : borc) || Number((lot * fiyat).toFixed(2));
+          const tip = r.alacak > 0 ? "FON SATIŞ" : "FON ALIŞ";
+          const calc = Number((lot * fiyat).toFixed(2));
+          const colVal = r.alacak > 0 ? r.alacak : r.borc;
+          const tutar = (colVal > 0 && Math.abs(colVal - calc) / Math.max(calc, 1) < 0.05) ? colVal : calc;
           tx.push({
-            TARIH: takasIso,
+            TARIH: r.tarihIso,
             ARACI_KURUM: "Oyak Yatırım",
             HISSE: fon,
             ISLEM_TIPI: tip,
@@ -1544,15 +1590,15 @@
         }
 
         // 3) Halka Arz Tahsilat ve İade
-        const mHa1 = body.match(/^(\d{3,})\s+(\d+)\s+adet\s+([A-Z0-9]+)\s+Halka Arz Tahsil/i);
-        const mHa2 = body.match(/^(\d{3,})\s*:\s*talep numaralı\s+([A-Z0-9]+)\s+Halka Arz Tahsilat[ıi],\s*(\d+)\s+adet/i);
-        const mIade = body.match(/^(\d{3,})\s+.*\s+(\d+)\s+([A-Z0-9]+)\s+için iade/i);
-        if (mHa1 && takasIso) {
-          haTahsil[mHa1[1]] = { tarih: takasIso, hisse: cleanTicker(mHa1[3]), talepLot: parseFloat(mHa1[2]), tahsil: borc || alacak };
-        } else if (mHa2 && takasIso) {
-          haTahsil[mHa2[1]] = { tarih: takasIso, hisse: cleanTicker(mHa2[2]), talepLot: parseFloat(mHa2[3]), tahsil: borc || alacak };
+        const mHa1 = acik.match(/^(\d{3,})\s+(\d+)\s+adet\s+([A-Z][A-Z0-9]{1,8})\s+Halka Arz Tahsil/i);
+        const mHa2 = acik.match(/^(\d{3,})\s*:\s*talep numaralı\s+([A-Z][A-Z0-9]{1,8})\s+Halka Arz Tahsilat[ıi],\s*(\d+)\s+adet/i);
+        const mIade = acik.match(/^(\d{3,})\s+.*\s+(\d+)\s+([A-Z][A-Z0-9]{1,8})\s+için iade/i);
+        if (mHa1 && r.tarihIso) {
+          haTahsil[mHa1[1]] = { tarih: r.tarihIso, hisse: cleanTicker(mHa1[3]), talepLot: parseFloat(mHa1[2]), tahsil: r.borc || r.alacak };
+        } else if (mHa2 && r.tarihIso) {
+          haTahsil[mHa2[1]] = { tarih: r.tarihIso, hisse: cleanTicker(mHa2[2]), talepLot: parseFloat(mHa2[3]), tahsil: r.borc || r.alacak };
         } else if (mIade) {
-          haIade[mIade[1]] = alacak || borc;
+          haIade[mIade[1]] = r.alacak || r.borc;
         }
       }
 
@@ -1572,57 +1618,6 @@
             FIYAT: Number(birim.toFixed(4)),
             TOPLAM_DEGER: netTutar,
           });
-        }
-      }
-
-      // Yedek Tarama 1: Satır birleştirme kaçırdıysa tüm metinden HA/HS tara
-      if (!tx.length) {
-        const flat = fullText.replace(/\s+/g, " ");
-        const gRe = /(\d{2})[./](\d{2})[./](\d{4})\s+Ref\s*=\s*\S+\s+(HA|HS)\s+([\d.,]+)\s*[xX×]\s*([\d.,]+)\s+([A-Z0-9]+)(?:\.E)?\b/g;
-        let m;
-        while ((m = gRe.exec(flat)) !== null) {
-          const [, dd, mm, yyyy, kod, fiyatS, lotS, hisse] = m;
-          const fiyat = parseFlexNum(fiyatS);
-          const lot = parseFlexNum(lotS);
-          tx.push({
-            TARIH: `${yyyy}-${mm}-${dd}`,
-            ARACI_KURUM: "Oyak Yatırım",
-            HISSE: cleanTicker(hisse),
-            ISLEM_TIPI: kod === "HA" ? "ALIŞ" : "SATIŞ",
-            LOT_SAYISI: Number.isInteger(lot) ? lot : Number(lot.toFixed(4)),
-            FIYAT: Number(fiyat.toFixed(4)),
-            TOPLAM_DEGER: Number((lot * fiyat).toFixed(2)),
-          });
-        }
-      }
-
-      // Yedek Tarama 2: Oyak "Hisse Senedi İşlem Ekstresi / Gerçekleşen Emirler" tablo düzeni
-      if (!tx.length) {
-        for (const line of visualLines) {
-          const dm = line.match(/\b(\d{2})[./](\d{2})[./](\d{4})\b/);
-          const tm = line.match(/\b(ALIŞ|ALIS|SATIŞ|SATIS|ALIM|SATIM)\b/i);
-          const hm = line.match(/\b([A-Z]{4,5})(?:\.E)?\b/);
-          if (!dm || !tm || !hm) continue;
-          const tipUpper = tm[1].toUpperCase();
-          if (["TARIH", "HESAP", "TUTAR", "FIYAT", "BAKIYE", "TOPLAM", "ADET", "ISLEM", "BORC", "ALACAK"].includes(hm[1])) continue;
-          const afterTip = line.slice(line.indexOf(tm[0]) + tm[0].length);
-          const nums = (afterTip.match(/\d{1,3}(?:\.\d{3})*,\d+|\d+(?:\.\d+)?/g) || []).map(parseFlexNum).filter(n => n > 0);
-          if (nums.length >= 2) {
-            const lot = nums[0];
-            const fiyat = nums[1];
-            const toplam = nums[2] && Math.abs(nums[2] - lot * fiyat) / Math.max(lot * fiyat, 1) < 0.05
-              ? nums[2]
-              : Number((lot * fiyat).toFixed(2));
-            tx.push({
-              TARIH: `${dm[3]}-${dm[2]}-${dm[1]}`,
-              ARACI_KURUM: "Oyak Yatırım",
-              HISSE: cleanTicker(hm[1]),
-              ISLEM_TIPI: (tipUpper.startsWith("SAT")) ? "SATIŞ" : "ALIŞ",
-              LOT_SAYISI: Number.isInteger(lot) ? lot : Number(lot.toFixed(4)),
-              FIYAT: Number(fiyat.toFixed(4)),
-              TOPLAM_DEGER: Number(toplam.toFixed(2)),
-            });
-          }
         }
       }
 
@@ -1751,18 +1746,18 @@
     }
 
     async function parsePdfAuto(arrayBuffer) {
-      const { fullText, visualLines } = await extractPdfContent(arrayBuffer);
+      const { fullText, pages } = await extractPdfContent(arrayBuffer);
       const upper = fullText.toUpperCase();
       const isOyak = upper.includes("OYAK YATIRIM") || /Ref\s*=\s*\S+\s+(HA|HS)\b/.test(fullText);
       const isIsbank = upper.includes("TÜRKİYE İŞ BANKASI") || upper.includes("İŞCEP") || /\d{2}\/\d{2}\/\d{4}-\d{2}:\d{2}:\d{2}/.test(fullText);
 
       if (isOyak && !isIsbank) {
-        return parseOyakPdfLines(visualLines, fullText);
+        return parseOyakPdfPages(pages);
       }
       if (isIsbank && !isOyak) {
         return parseIsbankPdfText(fullText);
       }
-      const oyakRows = parseOyakPdfLines(visualLines, fullText);
+      const oyakRows = parseOyakPdfPages(pages);
       if (oyakRows.length) return oyakRows;
       return parseIsbankPdfText(fullText);
     }
