@@ -36,18 +36,9 @@ STOPAJSIZ_HISSELER = set()
 # ==========================================
 # MALİYET KURALLARI (İş Yatırım "Ortalama Maliyet" ile birebir uyum)
 # ==========================================
-# İş Yatırım ekranındaki Ortalama Maliyet şöyle hesaplanır:
-#   (Σ lot × fiyat  [komisyon ve BSMV HARİÇ])  −  (Σ alınan net temettü)   ÷   güncel lot
-# Satışlar maliyeti ortalama maliyet üzerinden düşürür, bedelsizler lotu artırır (maliyeti değil).
-# Aşağıdaki kurumlarda alış maliyeti komisyonsuz hesaplanır. Komisyonlu maliyet istersen kurumu listeden çıkar.
 KOMISYONSUZ_MALIYET_KURUMLARI = {"İş Bankası"}
-
-# Alınan temettü, maliyetten düşülür. İş Yatırım'ın kendi ekranı bu temettüyü maliyete yansıtmadığı için
-# ekran değeriyle birebir tutması adına burada hariç tutulur (temettü yine de "Temettü geliri" olarak görünür).
-# Biçim: (HİSSE, "YYYY-MM-DD")  [±5 gün toleranslı kontrol edilir]
 TEMETTU_MALIYETE_ETKISIZ = {("TUPRS", "2023-10-03")}
-
-MALIYET_TOLERANS_YUZDE = 0.25  # hesaplanan ve resmi ortalama maliyet arasındaki kabul edilen fark (%)
+MALIYET_TOLERANS_YUZDE = 0.25
 
 RESMI_BOLUNMELER_VARSAYILAN = [
     {"hisse": "INDES", "tarih": "2023-11-30", "oran": 3.3482105263, "kaynak": "Resmi Ekstre"},
@@ -72,7 +63,6 @@ RESMI_BAKIYE_VARSAYILAN = {
     ("İş Bankası", "TUPRS"): 586.0,
 }
 
-# İş Yatırım mobil ekranındaki "Ortalama Maliyet" değerleri (02.12.2026 akşamı)
 RESMI_ORT_MALIYET_TARIHI = "2026-12-02"
 RESMI_ORT_MALIYET_VARSAYILAN = {
     ("İş Bankası", "AKSA"): 8.227221,
@@ -117,11 +107,7 @@ def is_temettu_etkisiz(hisse: str, tarih_iso: str) -> bool:
 
 def deduplicate_cross_file(df: pd.DataFrame):
     """Farklı CSV dosyaları arasında çakışan kopyaları maksimum frekans mantığıyla otomatik eler.
-    - Aynı dosya içindeki gerçek çift emirler (ör. aynı gün aynı fiyattan 2 ayrı alış) korunur.
-    - Resmi ekstreler (islemler.csv ve diğer ekstreler) manuel_islemler.csv'ye göre önceliklidir;
-      manuel girilen bir işlemin resmi ekstresi sonradan yüklenirse ekstredeki kayıt tutulur,
-      manuel kopya otomatik elenir (fiyat 2 ondalığa yuvarlanarak binde bir kuruşluk takas farkı aşılır).
-    - Elenen her satır şeffaflık için loglanır."""
+    Aynı dosya içindeki gerçek çift emirler korunur."""
     seen_total = Counter()
     keep_indices = set()
     dropped_log = []
@@ -229,7 +215,7 @@ def parse_flexible_date(val) -> pd.Timestamp:
             return pd.to_datetime(s, format=fmt).normalize()
         except Exception:
             continue
-    return pd.to_datetime(s, dayfirst=True).normalize()
+    return pd.to_datetime(s, format="mixed", dayfirst=True).normalize()
 
 
 def parse_flexible_num(val) -> float:
@@ -334,9 +320,6 @@ def load_manual_splits() -> list:
 
 
 def load_manual_mutabakat():
-    """Dönüş: (lot bakiyeleri, ortalama maliyetler). mutabakat.csv sütunları:
-    ARACI_KURUM, HISSE, RESMI_BAKIYE, RESMI_ORT_MALIYET (son sütun eski dosyalarda olmayabilir).
-    Bir hücre boş bırakılırsa varsayılan değer silinir."""
     bakiye = dict(RESMI_BAKIYE_VARSAYILAN)
     maliyet = dict(RESMI_ORT_MALIYET_VARSAYILAN)
     path = os.path.join("veriler", "mutabakat.csv")
@@ -386,8 +369,6 @@ def load_manual_mutabakat():
 # MALİYET HESABI
 # ==========================================
 def maliyet_bazi(kurum: str, tip: str, lot_ham: float, fiyat_ham: float, toplam_tl: float) -> float:
-    """Bir kaydın pozisyon maliyetine eklenen tutarı.
-    İş Yatırım'da alış maliyeti = lot × fiyat (komisyon + BSMV hariç). Diğer durumlarda toplam tutar."""
     if tip == "TEMETTÜ":
         return toplam_tl
     if kurum in KOMISYONSUZ_MALIYET_KURUMLARI and tip == "ALIŞ" and lot_ham > 0 and fiyat_ham > 0:
@@ -396,9 +377,6 @@ def maliyet_bazi(kurum: str, tip: str, lot_ham: float, fiyat_ham: float, toplam_
 
 
 def hesapla_pozisyon_maliyeti(rows: list):
-    """Tek bir kurum+hisse için kronolojik ortalama maliyet.
-    Dönüş: (kalan lot, toplam maliyet TL, maliyetten düşülen temettü, maliyete etkisiz temettü geliri)
-    Kurallar index.html içindeki computePortfolioRows ile aynıdır."""
     def sira(r):
         tip = str(r["islem_tipi"])
         rank = 2 if "SATIŞ" in tip else (1 if tip == "TEMETTÜ" else 0)
@@ -439,7 +417,7 @@ def hesapla_pozisyon_maliyeti(rows: list):
 
 
 # ==========================================
-# İŞ YATIRIM BÖLÜNME & TEMETTÜ KAYNAĞI (+ kalıcı önbellek)
+# İŞ YATIRIM BÖLÜNME & TEMETTÜ KAYNAĞI (hızlı + kalıcı önbellek + devre kesici)
 # ==========================================
 def _norm_key(k: str) -> str:
     return (str(k).upper().replace("İ", "I").replace("Ü", "U").replace("Ş", "S")
@@ -479,7 +457,7 @@ def _isy_post(hisse: str) -> list:
             "Referer": "https://www.isyatirim.com.tr/",
         },
     )
-    with urllib.request.urlopen(req, timeout=25) as resp:
+    with urllib.request.urlopen(req, timeout=6) as resp:
         data = json.loads(resp.read().decode("utf-8"))
     d = data.get("d", data)
     if isinstance(d, str):
@@ -488,8 +466,6 @@ def _isy_post(hisse: str) -> list:
 
 
 def _isy_extract_splits_and_dividends(records: list, hisse: str, today_dt: pd.Timestamp, debug: dict):
-    """Tek İş Yatırım yanıtından hem bedelsiz bölünmeleri hem gerçekleşen nakit temettüleri çıkarır.
-    Stopaj oranları (22.12.2024 sonrası %15, öncesi %10, GYO %0) otomatik uygulanır."""
     splits = []
     dividends = []
     seen_div_dates = set()
@@ -511,7 +487,6 @@ def _isy_extract_splits_and_dividends(records: list, hisse: str, today_dt: pd.Ti
             continue
         dt_iso = dt.strftime("%Y-%m-%d")
 
-        # 1) Bedelsiz (İK + Temettü) oranlarından bölünme çarpanı
         ik = tem = 0.0
         for k, v in keys.items():
             if "BEDELSIZ" in k and "TEMETTU" in k:
@@ -529,7 +504,6 @@ def _isy_extract_splits_and_dividends(records: list, hisse: str, today_dt: pd.Ti
                 "kaynak": "İş Yatırım",
             })
 
-        # 2) Gerçekleşen nakit temettü (planlanan gelecek tarihler hariç)
         if dt <= today_dt:
             net_oran = 0.0
             brut_oran = 0.0
@@ -573,9 +547,9 @@ def _isy_extract_splits_and_dividends(records: list, hisse: str, today_dt: pd.Ti
     return splits, dividends
 
 
-def fetch_isy_data(tickers: list, today_dt: pd.Timestamp):
+def fetch_isy_data(tickers: list, active_hint: set, today_dt: pd.Timestamp):
     """Dönüş: (bölünme listesi, temettü listesi, başarıyla sorgulanan hisseler).
-    Başarısızlıkta önbellekteki son iyi kopya kullanılır."""
+    Önbellek tazeyse tekrar sorgu atmaz; 3 ardışık hatada devre kesici açılır."""
     cache = {}
     if os.path.exists(ISY_CACHE):
         try:
@@ -585,33 +559,49 @@ def fetch_isy_data(tickers: list, today_dt: pd.Timestamp):
             cache = {}
 
     all_splits, all_dividends, ok_set, debug = [], [], set(), {}
-    for hisse in sorted(set(tickers)):
-        try:
-            recs = _isy_post(hisse)
-            sp, dv = _isy_extract_splits_and_dividends(recs, hisse, today_dt, debug)
-            cache[hisse] = {
-                "guncelleme": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
-                "bolunmeler": sp,
-                "temettuler": dv,
-                "kayit": len(recs),
-            }
-            if recs:
-                ok_set.add(hisse)
-            time.sleep(0.4)
-        except Exception as exc:
-            print(f"İş Yatırım sorgusu başarısız ({hisse}): {exc} -> önbellek kullanılıyor")
+    consecutive_fail = 0
+    circuit_open = False
+    today_iso = today_dt.strftime("%Y-%m-%d")
 
+    for hisse in sorted(set(tickers)):
         entry = cache.get(hisse)
+        cache_fresh = False
+        if entry and entry.get("guncelleme"):
+            try:
+                age_days = (today_dt - pd.Timestamp(entry["guncelleme"])).days
+                max_age = 1 if hisse in active_hint else 7
+                if age_days < max_age:
+                    cache_fresh = True
+            except Exception:
+                cache_fresh = False
+
+        if not cache_fresh and not circuit_open:
+            try:
+                recs = _isy_post(hisse)
+                sp, dv = _isy_extract_splits_and_dividends(recs, hisse, today_dt, debug)
+                cache[hisse] = {
+                    "guncelleme": today_iso,
+                    "bolunmeler": sp,
+                    "temettuler": dv,
+                    "kayit": len(recs),
+                }
+                entry = cache[hisse]
+                consecutive_fail = 0
+                if recs:
+                    ok_set.add(hisse)
+                time.sleep(0.15)
+            except Exception as exc:
+                consecutive_fail += 1
+                print(f"İş Yatırım sorgusu başarısız ({hisse}): {exc} -> önbellek kullanılıyor")
+                if consecutive_fail >= 3:
+                    circuit_open = True
+                    print("UYARI: İş Yatırım art arda 3 kez yanıt vermedi, kalan hisselerde önbellek kullanılacak.")
+
         if entry:
             all_splits.extend(entry.get("bolunmeler", []))
             all_dividends.extend(entry.get("temettuler", []))
             if hisse not in ok_set and entry.get("kayit", 0) > 0:
                 ok_set.add(hisse)
-
-    if debug.get("ornek_alanlar"):
-        print("İş Yatırım alan adları:", debug["ornek_alanlar"])
-    elif tickers:
-        print("UYARI: İş Yatırım hiç kayıt döndürmedi, Yahoo yedeği kullanılacak.")
 
     try:
         os.makedirs("veriler", exist_ok=True)
@@ -623,6 +613,7 @@ def fetch_isy_data(tickers: list, today_dt: pd.Timestamp):
 
 
 def fetch_yahoo_splits(tickers: list, min_dt: pd.Timestamp) -> list:
+    """Yalnızca İş Yatırım'dan veri alınamayan hisseler için yedek olarak çalışır."""
     yahoo_list = []
     for hisse in sorted(set(tickers)):
         try:
@@ -644,7 +635,6 @@ def fetch_yahoo_splits(tickers: list, min_dt: pd.Timestamp) -> list:
 
 
 def merge_splits(manual, default, isy, yahoo, active_tickers, isy_ok, uyarilar):
-    """Öncelik: Manuel > Resmi Ekstre > İş Yatırım > Yahoo (yalnızca yedek). ±14 gün içindeki aynı hisse tekilleştirilir."""
     merged = []
 
     def find_near(hisse, dt_str):
@@ -660,9 +650,7 @@ def merge_splits(manual, default, isy, yahoo, active_tickers, isy_ok, uyarilar):
                 continue
             near = find_near(sp["hisse"], sp["tarih"])
             if near is None:
-                # Yahoo, İş Yatırım'ın başarıyla sorgulandığı hissede yeni bölünme uyduramaz
                 if sp["kaynak"] == "Yahoo Finance" and sp["hisse"] in isy_ok:
-                    uyarilar.append(f"{sp['hisse']} {sp['tarih']}: Yahoo ×{sp['oran']} diyor, İş Yatırım'da yok (yok sayıldı)")
                     continue
                 merged.append(sp)
             elif abs(near["oran"] - sp["oran"]) / max(near["oran"], 1e-9) > 0.02:
@@ -728,7 +716,6 @@ def main():
     df["LOT_NUM"] = df["LOT_SAYISI"].apply(parse_flexible_num)
     df["FIYAT_NUM"] = df["FIYAT"].apply(parse_flexible_num)
 
-    # Toplam değer boşsa veya 0 ise (manuel girişler dahil) lot × fiyat
     if "TOPLAM_DEGER" in df.columns:
         df["TOPLAM_NUM"] = df["TOPLAM_DEGER"].apply(parse_flexible_num)
         zero_mask = df["TOPLAM_NUM"] == 0
@@ -736,7 +723,6 @@ def main():
     else:
         df["TOPLAM_NUM"] = df["LOT_NUM"] * df["FIYAT_NUM"]
 
-    # Dosyalar arası çakışan kopyaları otomatik temizle (aynı dosya içi çift emirler korunur)
     df, dropped_log = deduplicate_cross_file(df)
 
     df = df.sort_values(
@@ -747,7 +733,7 @@ def main():
     all_ticker_set = set(df["HISSE"].unique().tolist())
 
     min_dt = df["TARIH_DT"].min() - timedelta(days=10)
-    today_dt = pd.Timestamp.utcnow().tz_localize(None).normalize()
+    today_dt = pd.Timestamp.now("UTC").tz_localize(None).normalize()
     max_dt = max(df["TARIH_DT"].max(), today_dt)
 
     start_str = min_dt.strftime("%Y-%m-%d")
@@ -761,16 +747,25 @@ def main():
     guncel_dolar = round(float(usd_series.iloc[-1]), 4)
     guncel_gr_altin = round(float(gram_altin_series.iloc[-1]), 2)
 
-    # Bölünmeler & Temettüler: hisse listesi her çalıştırmada tüm işlemlerden (ekstre + manuel) türetilir
     stock_mask = (~df["ISLEM_TIPI"].str.contains("FON", na=False)) & (
         ~df["HISSE"].apply(lambda h: is_ruchan(h, all_ticker_set))
     )
-    stock_tickers = sorted(df.loc[stock_mask, "HISSE"].unique().tolist())
-    uyarilar = []
+    stock_df = df.loc[stock_mask]
+    stock_tickers = sorted(stock_df["HISSE"].unique().tolist())
 
+    # Ham net lotu > 0 olan hisseleri aktif ipucu olarak belirle (önbellek önceliği için)
+    tmp_sign = stock_df["ISLEM_TIPI"].apply(lambda x: -1.0 if "SATIŞ" in x else (0.0 if x == "TEMETTÜ" else 1.0))
+    net_by_hisse = (stock_df["LOT_NUM"] * tmp_sign).groupby(stock_df["HISSE"]).sum()
+    active_hint = set(net_by_hisse[net_by_hisse > 0.01].index.tolist())
+
+    uyarilar = []
     manual_splits = load_manual_splits()
-    isy_splits, isy_dividends, isy_ok = fetch_isy_data(stock_tickers, today_dt)
-    yahoo_splits = fetch_yahoo_splits(stock_tickers, df["TARIH_DT"].min())
+    isy_splits, isy_dividends, isy_ok = fetch_isy_data(stock_tickers, active_hint, today_dt)
+
+    # Yahoo'yu yalnızca İş Yatırım'dan veri alınamayan hisseler için çalıştır
+    missing_for_yahoo = [t for t in stock_tickers if t not in isy_ok]
+    yahoo_splits = fetch_yahoo_splits(missing_for_yahoo, df["TARIH_DT"].min()) if missing_for_yahoo else []
+
     bolunmeler = merge_splits(manual_splits, RESMI_BOLUNMELER_VARSAYILAN, isy_splits,
                               yahoo_splits, set(stock_tickers), isy_ok, uyarilar)
 
@@ -800,9 +795,8 @@ def main():
             for s_dt, s_ratio in splits_by_ticker[hisse]:
                 day_diff = (s_dt - dt).days
                 if day_diff > 3:
-                    mult *= s_ratio  # işlemden sonraki bölünme -> uygula
+                    mult *= s_ratio
                 elif -3 <= day_diff <= 3:
-                    # sınır bölge: fiyat bölünme öncesi mi sonrası mı?
                     ref_p = get_post_split_ref_price(hisse, s_dt, ref_price_cache)
                     if ref_p and ref_p > 0 and fiyat_ham > 0:
                         err_without = abs(fiyat_ham - ref_p) / ref_p
@@ -811,7 +805,6 @@ def main():
                             mult *= s_ratio
                     elif day_diff > 0:
                         mult *= s_ratio
-                # day_diff < -3: bölünme işlemden önce -> dokunma
 
         lot_adj = lot_ham * mult
         fiyat_adj = (fiyat_ham / mult) if mult > 0 else fiyat_ham
@@ -819,7 +812,6 @@ def main():
         dolar_tl = round(float(usd_series.loc[dt]), 4)
         gr_altin_tl = round(float(gram_altin_series.loc[dt]), 2)
 
-        # Pozisyon maliyetine giren tutar (İş Yatırım: komisyonsuz) ve TL/USD/altın karşılıkları
         maliyet_tutari = round(float(maliyet_bazi(kurum, tip, lot_ham, fiyat_ham, toplam_tl)), 2)
         komisyon = round(max(toplam_tl - maliyet_tutari, 0.0), 2) if tip == "ALIŞ" else 0.0
         maliyete_etki = 0 if (temettu_mu and is_temettu_etkisiz(hisse, row["TARIH_ISO"])) else 1
@@ -850,10 +842,7 @@ def main():
             "satir_no": int(row["SATIR_NO"]),
         })
 
-    # ==========================================
     # OTOMATİK TEMETTÜ ÜRETİMİ (İş Yatırım verisinden, stopaj düşülmüş net tutar)
-    # Ekstrede/CSV'de zaten kayıtlı (±10 gün) temettüler atlanır; eksik olanlar otomatik eklenir.
-    # ==========================================
     oto_temettu_sayisi = 0
     by_kh = {}
     for k in kayitlar:
@@ -872,11 +861,9 @@ def main():
             d_dt = pd.Timestamp(dv["tarih"])
             if d_dt < min_dt or d_dt > today_dt:
                 continue
-            # Ekstrede/CSV'de aynı döneme ait temettü zaten varsa mükerrer ekleme
             if any(abs((d_dt - mt).days) <= 10 for mt in mevcut_tem_tarihler):
                 continue
 
-            # Temettü dağıtım tarihinden ÖNCE (tarih < dağıtım tarihi) elde bulunan bölünmeli lot
             adj_lot_before = 0.0
             for r in trade_rows:
                 if r["tarih"] < dv["tarih"]:
@@ -885,7 +872,6 @@ def main():
             if adj_lot_before <= 0.005:
                 continue
 
-            # Dağıtım tarihinden SONRA gerçekleşen bölünmeleri geri alarak o günkü gerçek lotu bul
             future_mult = 1.0
             for s_dt, s_ratio in splits_by_ticker.get(hisse, []):
                 if s_dt > d_dt:
@@ -930,7 +916,6 @@ def main():
 
     kayitlar.sort(key=lambda x: (x["tarih"], x["araci_kurum"], x["hisse"]), reverse=True)
 
-    # Kurum + Hisse bazlı mutabakat (lot + ortalama maliyet)
     resmi_map, resmi_maliyet_map = load_manual_mutabakat()
     df_k = pd.DataFrame(kayitlar)
     df_k["SIGN"] = df_k["islem_tipi"].apply(lambda x: -1.0 if "SATIŞ" in x else 1.0)
@@ -974,7 +959,6 @@ def main():
             durum = "BEKLIYOR"
             bekleyen += 1
 
-        # Ortalama maliyet mutabakatı (yalnızca eldeki hisse pozisyonları)
         ort_maliyet = None
         mal_fark = None
         mal_yuzde = None
@@ -1050,7 +1034,6 @@ def main():
             "farkli": farkli,
             "negatif": negatif,
             "bekleyen": bekleyen,
-            # Kaynaklar arası bölünme çelişkisi sayısı
             "tutar_hatasi": len(uyarilar),
             "maliyet_tutan": mal_tutan,
             "maliyet_farkli": mal_farkli,
