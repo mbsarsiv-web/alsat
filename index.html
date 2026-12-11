@@ -1307,9 +1307,9 @@
 
     function extractOyakAccountNo(text) {
       const s = String(text || "");
-      let m = s.match(/(?:Hesap|Müşteri)\s*No\s*[:\s|]*(\d{5,8})(?:-\d+)?/i);
+      let m = s.match(/\b(\d{6})-100\b/);
       if (m) return m[1];
-      m = s.match(/\b(\d{6})-100\b/);
+      m = s.match(/(?:Hesap|Müşteri)\s*No\s*[:\s|]*(\d{6})(?:-\d+)?/i);
       if (m) return m[1];
       return "";
     }
