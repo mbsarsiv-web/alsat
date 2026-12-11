@@ -294,6 +294,8 @@
             <label>Aracı Kurum</label>
             <select id="inKurum">
               <option value="İş Bankası">İş Bankası</option>
+              <option value="Oyak (742905)">Oyak (742905)</option>
+              <option value="Oyak (806001)">Oyak (806001)</option>
               <option value="Oyak Yatırım">Oyak Yatırım</option>
               <option value="Diğer">Diğer</option>
             </select>
@@ -519,7 +521,7 @@
     }
     function kurumClass(k) {
       if (k === "İş Bankası") return "kurum-is";
-      if (k === "Oyak Yatırım") return "kurum-oyak";
+      if (String(k || "").startsWith("Oyak")) return "kurum-oyak";
       return "kurum-diger";
     }
     function fillSelect(id, values, label) {
@@ -759,7 +761,7 @@
       const kzGenelGrPct = (fiyatliSayisi > 0 && fiyatliMaliyetGr > 0) ? ((topDegerGr - fiyatliMaliyetGr) / fiyatliMaliyetGr) * 100 : null;
 
       setKpis(
-        { label: "Pozisyon", val: `${rows.length} ${tur === "FON" ? "Fon" : "Hisse"}`, sub: kurum || "İş Bankası + Oyak Birleşik" },
+        { label: "Pozisyon", val: `${rows.length} ${tur === "FON" ? "Fon" : "Hisse"}`, sub: kurum || "Tüm Hesaplar Birleşik" },
         { label: "Toplam Maliyet", val: `${fmtTL(topMaliyetTL)} ₺`, sub: `$${fmtTL(topMaliyetUsd)} • ${fmtTL(topMaliyetGr, 2)} gr` },
         {
           label: "Güncel Değer",
@@ -1303,13 +1305,22 @@
       return KOD_ESLEME[c] || c;
     }
 
+    function extractOyakAccountNo(text) {
+      const s = String(text || "");
+      let m = s.match(/(?:Hesap|Müşteri)\s*No\s*[:\s|]*(\d{5,8})(?:-\d+)?/i);
+      if (m) return m[1];
+      m = s.match(/\b(\d{6})-100\b/);
+      if (m) return m[1];
+      return "";
+    }
+
     const RE_HS = /^(\d{2})[./](\d{2})[./](\d{4})\s+Ref\s*=\s*\S+(?:\s+\S+)?\s+(HA|HS)\s+([\d.,]+)\s*[xX×]\s*([\d.,]+)\s+([A-Z][A-Z0-9]{1,8})(?:\.(?:E|HE|R))?\b/;
     const RE_FON = /(?:^|\s)([\d.,]+)\s+liradan\s+([\d.,]+)\s+pay\s+([A-Z][A-Z0-9]{1,8})\s*-/i;
     const RE_OYAK_TEM = /^([A-Z][A-Z0-9]{1,8})(?:\.E)?\s+Temett[üu]\b/i;
 
     function numLot(lot) { return Number.isInteger(lot) ? lot : Number(lot.toFixed(4)); }
 
-    function oyakRowsToTx(rows, strictTalepNo) {
+    function oyakRowsToTx(rows, strictTalepNo, kurumLabel = "Oyak Yatırım") {
       const tx = [];
       const haList = [];
       const haIadeByNo = {};
@@ -1333,14 +1344,14 @@
           const calc = Number((lot * fiyat).toFixed(2));
           const colVal = kod === "HA" ? r.borc : r.alacak;
           const tutar = (colVal > 0 && Math.abs(colVal - calc) / Math.max(calc, 1) < 0.05) ? colVal : calc;
-          tx.push({ TARIH: `${yyyy}-${mm}-${dd}`, ARACI_KURUM: "Oyak Yatırım", HISSE: hisse,
+          tx.push({ TARIH: `${yyyy}-${mm}-${dd}`, ARACI_KURUM: kurumLabel, HISSE: hisse,
             ISLEM_TIPI: kod === "HA" ? "ALIŞ" : "SATIŞ", LOT_SAYISI: numLot(lot), FIYAT: Number(fiyat.toFixed(4)), TOPLAM_DEGER: Number(tutar.toFixed(2)) });
           continue;
         }
 
         const mTem = acik.match(RE_OYAK_TEM);
         if (mTem && r.tarihIso && r.alacak > 0) {
-          tx.push({ TARIH: r.tarihIso, ARACI_KURUM: "Oyak Yatırım", HISSE: cleanTicker(mTem[1]),
+          tx.push({ TARIH: r.tarihIso, ARACI_KURUM: kurumLabel, HISSE: cleanTicker(mTem[1]),
             ISLEM_TIPI: "TEMETTÜ", LOT_SAYISI: 0, FIYAT: 0, TOPLAM_DEGER: Number(r.alacak.toFixed(2)) });
           continue;
         }
@@ -1351,7 +1362,7 @@
           const calc = Number((lot * fiyat).toFixed(2));
           const colVal = r.alacak > 0 ? r.alacak : r.borc;
           const tutar = (colVal > 0 && Math.abs(colVal - calc) / Math.max(calc, 1) < 0.05) ? colVal : calc;
-          tx.push({ TARIH: r.tarihIso, ARACI_KURUM: "Oyak Yatırım", HISSE: cleanTicker(mFon[3]),
+          tx.push({ TARIH: r.tarihIso, ARACI_KURUM: kurumLabel, HISSE: cleanTicker(mFon[3]),
             ISLEM_TIPI: r.alacak > 0 ? "FON SATIŞ" : "FON ALIŞ", LOT_SAYISI: numLot(lot), FIYAT: Number(fiyat.toFixed(6)), TOPLAM_DEGER: Number(tutar.toFixed(2)) });
           continue;
         }
@@ -1375,14 +1386,14 @@
         const iade = (i.tno && haIadeByNo[i.tno]) ? haIadeByNo[i.tno] : (haIadeByHisse[hKey] || 0);
         const netTutar = Number((i.tahsil - iade).toFixed(2));
         const netLot = Number((netTutar / birim).toFixed(4));
-        if (netLot > 0) tx.push({ TARIH: i.tarih, ARACI_KURUM: "Oyak Yatırım", HISSE: i.hisse, ISLEM_TIPI: "HALKA ARZ",
+        if (netLot > 0) tx.push({ TARIH: i.tarih, ARACI_KURUM: kurumLabel, HISSE: i.hisse, ISLEM_TIPI: "HALKA ARZ",
           LOT_SAYISI: netLot, FIYAT: Number(birim.toFixed(4)), TOPLAM_DEGER: netTutar });
       }
       return tx;
     }
 
     // Oyak Yatırım "İŞLEM SONUÇ FORMU" (tekil veya birleştirilmiş PDF) ayrıştırıcı
-    function parseOyakIslemSonucFormu(pages) {
+    function parseOyakIslemSonucFormu(pages, kurumLabel = "Oyak Yatırım") {
       const tx = [];
       for (const pageItems of pages) {
         const buckets = [];
@@ -1405,7 +1416,6 @@
           const rest = mDate[4];
           const tip = /SATI[ŞS]\s+EMR[İI]/i.test(rest) ? "SATIŞ" : "ALIŞ";
 
-          // "ALIŞ EMRİ" / "SATIŞ EMRİ" ifadesini çıkarıp hisse + adet + fiyat + tutarı oku
           const cleaned = rest.replace(/(?:ALI[ŞS]|SATI[ŞS])\s+EMR[İI]/i, " ").replace(/\s+/g, " ").trim();
           const mData = cleaned.match(/^([A-Z][A-Z0-9]{1,8})(?:\.(?:E|HE|R))?\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)/i);
           if (!mData) continue;
@@ -1422,7 +1432,7 @@
 
           tx.push({
             TARIH: tarihIso,
-            ARACI_KURUM: "Oyak Yatırım",
+            ARACI_KURUM: kurumLabel,
             HISSE: hisse,
             ISLEM_TIPI: tip,
             LOT_SAYISI: numLot(lot),
@@ -1437,6 +1447,10 @@
     function parseOyakWorkbook(arrayBuffer) {
       const wb = XLSX.read(arrayBuffer, { type: "array", cellDates: true });
       const matrix = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true });
+      const headText = matrix.slice(0, 30).map(r => (r || []).join(" ")).join(" ");
+      const accNo = extractOyakAccountNo(headText);
+      const kurumLabel = accNo ? `Oyak (${accNo})` : "Oyak Yatırım";
+
       let hdrIdx = -1, cTarih = 9, cAcik = 10, cBorc = 16, cAlacak = 19;
       for (let i = 0; i < Math.min(matrix.length, 45); i++) {
         const row = matrix[i] || [];
@@ -1458,7 +1472,7 @@
         if (!row || !row[cAcik]) continue;
         rows.push({ tarihIso: excelDateToIso(row[cTarih]), acik: String(row[cAcik]).trim(), borc: parseFlexNum(row[cBorc]), alacak: parseFlexNum(row[cAlacak]) });
       }
-      return oyakRowsToTx(rows, false);
+      return oyakRowsToTx(rows, false, kurumLabel);
     }
 
     async function extractPdfContent(arrayBuffer) {
@@ -1480,7 +1494,7 @@
       return { fullText, pages };
     }
 
-    function parseOyakPdfPages(pages) {
+    function parseOyakPdfPages(pages, kurumLabel = "Oyak Yatırım") {
       const tableRows = [];
       let bounds = null;
       for (const pageItems of pages) {
@@ -1538,7 +1552,7 @@
           }
         }
       }
-      return oyakRowsToTx(tableRows, true);
+      return oyakRowsToTx(tableRows, true, kurumLabel);
     }
 
     function parseIsbankPdfText(fullText) {
@@ -1613,14 +1627,17 @@
     async function parsePdfAuto(arrayBuffer) {
       const { fullText, pages } = await extractPdfContent(arrayBuffer);
       const upper = fullText.toUpperCase();
+      const oyakAcc = extractOyakAccountNo(fullText);
+      const oyakLabel = oyakAcc ? `Oyak (${oyakAcc})` : "Oyak Yatırım";
+
       if (upper.includes("İŞLEM SONUÇ FORMU") || upper.includes("ISLEM SONUC FORMU")) {
-        return parseOyakIslemSonucFormu(pages);
+        return parseOyakIslemSonucFormu(pages, oyakLabel);
       }
       const isOyak = upper.includes("OYAK YATIRIM") || /Ref\s*=\s*\S+\s+(HA|HS)\b/.test(fullText);
       const isIsbank = upper.includes("TÜRKİYE İŞ BANKASI") || upper.includes("İŞCEP") || /\d{2}\/\d{2}\/\d{4}-\d{2}:\d{2}:\d{2}/.test(fullText);
-      if (isOyak && !isIsbank) return parseOyakPdfPages(pages);
+      if (isOyak && !isIsbank) return parseOyakPdfPages(pages, oyakLabel);
       if (isIsbank && !isOyak) return parseIsbankPdfText(fullText);
-      const oyakRows = parseOyakPdfPages(pages);
+      const oyakRows = parseOyakPdfPages(pages, oyakLabel);
       if (oyakRows.length) return oyakRows;
       return parseIsbankPdfText(fullText);
     }
@@ -1646,7 +1663,7 @@
     }
 
     // ==========================================
-    // OTOMATİK DOSYA YÜKLEME (hata toleranslı + mükerrer korumalı)
+    // OTOMATİK DOSYA YÜKLEME (hesap bazlı dosya adı + hata toleranslı)
     // ==========================================
     async function processAndUploadFiles(fileList) {
       const files = Array.from(fileList || []);
@@ -1676,7 +1693,11 @@
             }
 
             const dates = rows.map(r => r.TARIH).sort();
-            const kurumSlug = rows[0].ARACI_KURUM.toLowerCase().includes("oyak") ? "oyak" : rows[0].ARACI_KURUM.toLowerCase().includes("iş") ? "isbank" : "veri";
+            const firstKurum = rows[0].ARACI_KURUM || "";
+            const accMatch = firstKurum.match(/\((\d+)\)/);
+            const kurumSlug = firstKurum.toLowerCase().includes("oyak")
+              ? (accMatch ? `oyak_${accMatch[1]}` : "oyak")
+              : firstKurum.toLowerCase().includes("iş") ? "isbank" : "veri";
             const yilTag = dates[0].slice(0, 4) === dates[dates.length - 1].slice(0, 4) ? dates[0].slice(0, 4) : `${dates[0].slice(0, 4)}_${dates[dates.length - 1].slice(0, 4)}`;
             const targetPath = `veriler/${kurumSlug}_${yilTag}.csv`;
 
