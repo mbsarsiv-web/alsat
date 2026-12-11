@@ -4,7 +4,7 @@ on:
   push:
     paths:
       - "islemler.csv"
-      - "veriler/**"
+      - "veriler/*.csv"
       - "guncelle.py"
       - ".github/workflows/guncelle.yml"
   schedule:
@@ -16,11 +16,12 @@ permissions:
 
 concurrency:
   group: guncelle-veriler
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Depoyu çek
         uses: actions/checkout@v4
@@ -36,13 +37,16 @@ jobs:
       - name: Dolar ve Gram Altın kurlarını işle
         run: python guncelle.py
 
-      - name: veriler.json dosyasını kaydet
+      - name: veriler.json ve önbelleği kaydet
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add veriler.json
+          if [ -f veriler/isy_bolunmeler.json ]; then
+            git add veriler/isy_bolunmeler.json
+          fi
           if ! git diff --staged --quiet; then
-            git commit -m "Günlük Dolar ve Gram Altın kurları güncellendi"
+            git commit -m "Günlük Dolar, Altın, bölünme ve temettü verileri güncellendi"
             git pull --rebase origin main
             git push
           fi
