@@ -420,7 +420,7 @@
       else if (state === "done") {
         spin.style.display = "none";
         bar.classList.add("done");
-        window._progTimer = setTimeout(() => bar.classList.remove("show"), 6500);
+        window._progTimer = setTimeout(() => bar.classList.remove("show"), 7500);
       } else if (state === "err") {
         spin.style.display = "none";
         bar.classList.add("err");
@@ -480,7 +480,7 @@
 
     async function waitForRatesAndRefresh(prevSha, doneMessage) {
       const start = Date.now();
-      const maxWaitMs = 110000;
+      const maxWaitMs = 120000;
       while (Date.now() - start < maxWaitMs) {
         const sec = Math.round((Date.now() - start) / 1000);
         setProgress("loading", `Kurlar, fiyatlar, bölünmeler ve portföy hesaplanıyor... (${sec} sn)`);
@@ -717,7 +717,6 @@
       let rows = allRows.filter(r => {
         if (tur === "HİSSE" && r.tur !== "HİSSE") return false;
         if (tur === "FON" && r.tur !== "FON") return false;
-        // 1 lotun altındaki (bölünme artığı vb.) hisseleri aktif portföy tablosundan gizle
         if (durum === "ACIK" && r.lot < 1) return false;
         if (q && !r.hisse.includes(q)) return false;
         return true;
@@ -979,7 +978,6 @@
         return;
       }
 
-      // Önce aylık haritayı her zaman hesapla (KPI ortalamaları için temel)
       const byMonth = new Map();
       for (const r of filtered) {
         const ym = r.tarih.slice(0, 7);
@@ -1063,7 +1061,6 @@
         }
       );
 
-      // Görüntülenecek satırları (Aylık veya Yıllık) oluştur
       let displayRows = [];
       if (grup === "AY") {
         displayRows = monthList.map(m => ({
@@ -1106,7 +1103,6 @@
           }));
       }
 
-      // Kronolojik kümülatif net yatırım hesabı (sıralamadan önce)
       let runningNet = 0;
       let maxAlisRow = 0;
       for (const r of displayRows) {
@@ -1303,35 +1299,55 @@
     }
 
     function cleanTicker(code) {
-      const c = String(code || "").trim().toUpperCase().replace(/\.E$/, "");
+      const c = String(code || "").trim().toUpperCase().replace(/\.(E|HE)$/i, "");
       return KOD_ESLEME[c] || c;
     }
 
-    const RE_HS = /^(\d{2})[./](\d{2})[./](\d{4})\s+Ref\s*=\s*\S+\s+(HA|HS)\s+([\d.,]+)\s*[xX×]\s*([\d.,]+)\s+([A-Z][A-Z0-9]{1,8})(?:\.E)?\b/;
-    const RE_FON = /^([\d.,]+)\s+liradan\s+([\d.,]+)\s+pay\s+([A-Z][A-Z0-9]{1,8})\s*-/i;
+    const RE_HS = /^(\d{2})[./](\d{2})[./](\d{4})\s+Ref\s*=\s*\S+(?:\s+\S+)?\s+(HA|HS)\s+([\d.,]+)\s*[xX×]\s*([\d.,]+)\s+([A-Z][A-Z0-9]{1,8})(?:\.(?:E|HE|R))?\b/;
+    const RE_FON = /(?:^|\s)([\d.,]+)\s+liradan\s+([\d.,]+)\s+pay\s+([A-Z][A-Z0-9]{1,8})\s*-/i;
+    const RE_OYAK_TEM = /^([A-Z][A-Z0-9]{1,8})(?:\.E)?\s+Temett[üu]\b/i;
 
     function numLot(lot) { return Number.isInteger(lot) ? lot : Number(lot.toFixed(4)); }
 
     function oyakRowsToTx(rows, strictTalepNo) {
-      const tx = [], haTahsil = {}, haIade = {};
+      const tx = [];
+      const haList = [];
+      const haIadeByNo = {};
+      const haIadeByHisse = {};
+
       const talep = strictTalepNo ? "(\\d{3,})" : "(\\d+)";
       const reHa1 = new RegExp(`^${talep}\\s+(\\d+)\\s+adet\\s+([A-Z][A-Z0-9]{1,8})\\s+Halka Arz Tahsil`, "i");
       const reHa2 = new RegExp(`^${talep}\\s*:\\s*talep numaralı\\s+([A-Z][A-Z0-9]{1,8})\\s+Halka Arz Tahsilat[ıi],\\s*(\\d+)\\s+adet`, "i");
+      const reHa3 = /^([A-Z][A-Z0-9]{1,8})\s+Halka Arz Tahsilat[ıi],?\s*(\d+)\s+adet/i;
       const reIade = new RegExp(`^${talep}\\s+.*\\s+(\\d+)\\s+([A-Z][A-Z0-9]{1,8})\\s+için iade`, "i");
 
       for (const r of rows) {
         const acik = r.acik.replace(/\s+/g, " ").trim();
+
+        // 1) Hisse Alış / Satış
         const mHs = acik.match(RE_HS);
         if (mHs) {
-          const [, dd, mm, yyyy, kod, fiyatS, lotS, hisse] = mHs;
+          const [, dd, mm, yyyy, kod, fiyatS, lotS, hisseRaw] = mHs;
+          const isRuchanExt = /\.R\b/i.test(acik);
+          const hisse = isRuchanExt ? `${cleanTicker(hisseRaw)}R` : cleanTicker(hisseRaw);
           const fiyat = parseFlexNum(fiyatS), lot = parseFlexNum(lotS);
           const calc = Number((lot * fiyat).toFixed(2));
           const colVal = kod === "HA" ? r.borc : r.alacak;
           const tutar = (colVal > 0 && Math.abs(colVal - calc) / Math.max(calc, 1) < 0.05) ? colVal : calc;
-          tx.push({ TARIH: `${yyyy}-${mm}-${dd}`, ARACI_KURUM: "Oyak Yatırım", HISSE: cleanTicker(hisse),
+          tx.push({ TARIH: `${yyyy}-${mm}-${dd}`, ARACI_KURUM: "Oyak Yatırım", HISSE: hisse,
             ISLEM_TIPI: kod === "HA" ? "ALIŞ" : "SATIŞ", LOT_SAYISI: numLot(lot), FIYAT: Number(fiyat.toFixed(4)), TOPLAM_DEGER: Number(tutar.toFixed(2)) });
           continue;
         }
+
+        // 2) Oyak Temettü
+        const mTem = acik.match(RE_OYAK_TEM);
+        if (mTem && r.tarihIso && r.alacak > 0) {
+          tx.push({ TARIH: r.tarihIso, ARACI_KURUM: "Oyak Yatırım", HISSE: cleanTicker(mTem[1]),
+            ISLEM_TIPI: "TEMETTÜ", LOT_SAYISI: 0, FIYAT: 0, TOPLAM_DEGER: Number(r.alacak.toFixed(2)) });
+          continue;
+        }
+
+        // 3) Fon Alış / Satış
         const mFon = acik.match(RE_FON);
         if (mFon && r.tarihIso) {
           const fiyat = parseFlexNum(mFon[1]), lot = parseFlexNum(mFon[2]);
@@ -1342,17 +1358,26 @@
             ISLEM_TIPI: r.alacak > 0 ? "FON SATIŞ" : "FON ALIŞ", LOT_SAYISI: numLot(lot), FIYAT: Number(fiyat.toFixed(6)), TOPLAM_DEGER: Number(tutar.toFixed(2)) });
           continue;
         }
-        const mHa1 = acik.match(reHa1), mHa2 = acik.match(reHa2), mIade = acik.match(reIade);
-        if (mHa1 && r.tarihIso) haTahsil[mHa1[1]] = { tarih: r.tarihIso, hisse: cleanTicker(mHa1[3]), talepLot: parseFloat(mHa1[2]), tahsil: r.borc || r.alacak };
-        else if (mHa2 && r.tarihIso) haTahsil[mHa2[1]] = { tarih: r.tarihIso, hisse: cleanTicker(mHa2[2]), talepLot: parseFloat(mHa2[3]), tahsil: r.borc || r.alacak };
-        else if (mIade) haIade[mIade[1]] = r.alacak || r.borc;
+
+        // 4) Halka Arz Tahsilat & İade (talep numaralı veya talep numarasız)
+        const mHa1 = acik.match(reHa1), mHa2 = acik.match(reHa2), mHa3 = acik.match(reHa3), mIade = acik.match(reIade);
+        if (mHa1 && r.tarihIso) haList.push({ tno: mHa1[1], tarih: r.tarihIso, hisse: cleanTicker(mHa1[3]), talepLot: parseFloat(mHa1[2]), tahsil: r.borc || r.alacak });
+        else if (mHa2 && r.tarihIso) haList.push({ tno: mHa2[1], tarih: r.tarihIso, hisse: cleanTicker(mHa2[2]), talepLot: parseFloat(mHa2[3]), tahsil: r.borc || r.alacak });
+        else if (mHa3 && r.tarihIso) haList.push({ tno: "", tarih: r.tarihIso, hisse: cleanTicker(mHa3[1]), talepLot: parseFloat(mHa3[2]), tahsil: r.borc || r.alacak });
+        else if (mIade) {
+          const iadeVal = r.alacak || r.borc;
+          haIadeByNo[mIade[1]] = (haIadeByNo[mIade[1]] || 0) + iadeVal;
+          const hKey = `${cleanTicker(mIade[3])}|${parseFloat(mIade[2])}`;
+          haIadeByHisse[hKey] = (haIadeByHisse[hKey] || 0) + iadeVal;
+        }
       }
 
-      for (const info of Object.entries(haTahsil)) {
-        const i = info[1], tno = info[0];
+      for (const i of haList) {
         if (!i.tahsil || !i.talepLot) continue;
         const birim = i.tahsil / i.talepLot;
-        const netTutar = Number((i.tahsil - (haIade[tno] || 0)).toFixed(2));
+        const hKey = `${i.hisse}|${i.talepLot}`;
+        const iade = (i.tno && haIadeByNo[i.tno]) ? haIadeByNo[i.tno] : (haIadeByHisse[hKey] || 0);
+        const netTutar = Number((i.tahsil - iade).toFixed(2));
         const netLot = Number((netTutar / birim).toFixed(4));
         if (netLot > 0) tx.push({ TARIH: i.tarih, ARACI_KURUM: "Oyak Yatırım", HISSE: i.hisse, ISLEM_TIPI: "HALKA ARZ",
           LOT_SAYISI: netLot, FIYAT: Number(birim.toFixed(4)), TOPLAM_DEGER: netTutar });
@@ -1569,7 +1594,7 @@
     }
 
     // ==========================================
-    // OTOMATİK DOSYA YÜKLEME (mükerrer korumalı)
+    // OTOMATİK DOSYA YÜKLEME (hata toleranslı + mükerrer korumalı)
     // ==========================================
     async function processAndUploadFiles(fileList) {
       const files = Array.from(fileList || []);
@@ -1581,43 +1606,53 @@
         const prevMeta = await ghGetFile("veriler.json").catch(() => null);
         const prevSha = prevMeta ? prevMeta.sha : null;
         let totalAdded = 0, totalSkipped = 0, totalTemettu = 0;
+        const hatalar = [];
 
         for (const file of files) {
-          const ext = file.name.split(".").pop().toLowerCase();
-          setProgress("loading", `Dosya okunuyor ve kişisel bilgiler temizleniyor: ${file.name}`);
-          let rows = [];
-          if (ext === "xls" || ext === "xlsx") rows = parseOyakWorkbook(await file.arrayBuffer());
-          else if (ext === "pdf") rows = await parsePdfAuto(await file.arrayBuffer());
-          else if (ext === "csv") rows = parseGenericCsv(await file.text());
-          else throw new Error(`Desteklenmeyen dosya türü: ${file.name}`);
+          try {
+            const ext = file.name.split(".").pop().toLowerCase();
+            setProgress("loading", `Dosya okunuyor ve kişisel bilgiler temizleniyor: ${file.name}`);
+            let rows = [];
+            if (ext === "xls" || ext === "xlsx") rows = parseOyakWorkbook(await file.arrayBuffer());
+            else if (ext === "pdf") rows = await parsePdfAuto(await file.arrayBuffer());
+            else if (ext === "csv") rows = parseGenericCsv(await file.text());
+            else { hatalar.push(`${file.name}: desteklenmeyen tür`); continue; }
 
-          if (!rows.length) throw new Error(`${file.name} içinden işlem satırı bulunamadı. Dosya metin tabanlı PDF değilse (taranmış görsel ise) okunamaz.`);
+            if (!rows.length) {
+              hatalar.push(`${file.name}: işlem bulunamadı`);
+              continue;
+            }
 
-          const dates = rows.map(r => r.TARIH).sort();
-          const kurumSlug = rows[0].ARACI_KURUM.toLowerCase().includes("oyak") ? "oyak" : rows[0].ARACI_KURUM.toLowerCase().includes("iş") ? "isbank" : "veri";
-          const yilTag = dates[0].slice(0, 4) === dates[dates.length - 1].slice(0, 4) ? dates[0].slice(0, 4) : `${dates[0].slice(0, 4)}_${dates[dates.length - 1].slice(0, 4)}`;
-          const targetPath = `veriler/${kurumSlug}_${yilTag}.csv`;
+            const dates = rows.map(r => r.TARIH).sort();
+            const kurumSlug = rows[0].ARACI_KURUM.toLowerCase().includes("oyak") ? "oyak" : rows[0].ARACI_KURUM.toLowerCase().includes("iş") ? "isbank" : "veri";
+            const yilTag = dates[0].slice(0, 4) === dates[dates.length - 1].slice(0, 4) ? dates[0].slice(0, 4) : `${dates[0].slice(0, 4)}_${dates[dates.length - 1].slice(0, 4)}`;
+            const targetPath = `veriler/${kurumSlug}_${yilTag}.csv`;
 
-          const digerler = allData.filter(r => r.kaynak !== targetPath);
-          const keyOf = (t, k, h, tip, lot, fiyat, toplam) =>
-            [t, k, h, tip, Number(lot).toFixed(4), Number(fiyat).toFixed(2), tip === "TEMETTÜ" ? Number(toplam).toFixed(2) : ""].join("|");
-          const mevcut = new Set(digerler.map(r => keyOf(r.tarih, r.araci_kurum, r.hisse, r.islem_tipi, r.lot_ham ?? r.lot, r.fiyat_ham ?? r.fiyat, r.toplam_deger)));
-          const yeniRows = rows.filter(r => !mevcut.has(keyOf(r.TARIH, r.ARACI_KURUM, r.HISSE, r.ISLEM_TIPI, r.LOT_SAYISI, r.FIYAT, r.TOPLAM_DEGER)));
-          totalSkipped += rows.length - yeniRows.length;
-          if (!yeniRows.length) continue;
+            const digerler = allData.filter(r => r.kaynak !== targetPath);
+            const keyOf = (t, k, h, tip, lot, fiyat, toplam) =>
+              [t, k, h, tip, Number(lot).toFixed(4), Number(fiyat).toFixed(2), tip === "TEMETTÜ" ? Number(toplam).toFixed(2) : ""].join("|");
+            const mevcut = new Set(digerler.map(r => keyOf(r.tarih, r.araci_kurum, r.hisse, r.islem_tipi, r.lot_ham ?? r.lot, r.fiyat_ham ?? r.fiyat, r.toplam_deger)));
+            const yeniRows = rows.filter(r => !mevcut.has(keyOf(r.TARIH, r.ARACI_KURUM, r.HISSE, r.ISLEM_TIPI, r.LOT_SAYISI, r.FIYAT, r.TOPLAM_DEGER)));
+            totalSkipped += rows.length - yeniRows.length;
+            if (!yeniRows.length) continue;
 
-          setProgress("loading", `GitHub'a yükleniyor: ${targetPath} (${yeniRows.length} kayıt, ${rows.length - yeniRows.length} mükerrer atlandı)...`);
-          const existing = await ghGetFile(targetPath);
-          await ghPutFile(targetPath, rowsToCsv(yeniRows), `Otomatik yükleme: ${targetPath} (${yeniRows.length} kayıt)`, existing ? existing.sha : null);
-          totalAdded += yeniRows.length;
-          totalTemettu += yeniRows.filter(r => r.ISLEM_TIPI === "TEMETTÜ").length;
+            setProgress("loading", `GitHub'a yükleniyor: ${targetPath} (${yeniRows.length} kayıt)...`);
+            const existing = await ghGetFile(targetPath);
+            await ghPutFile(targetPath, rowsToCsv(yeniRows), `Otomatik yükleme: ${targetPath} (${yeniRows.length} kayıt)`, existing ? existing.sha : null);
+            totalAdded += yeniRows.length;
+            totalTemettu += yeniRows.filter(r => r.ISLEM_TIPI === "TEMETTÜ").length;
+          } catch (fileErr) {
+            hatalar.push(`${file.name}: ${fileErr.message}`);
+          }
         }
 
+        const hataNot = hatalar.length ? ` | Atlanan: ${hatalar.join(", ")}` : "";
         if (totalAdded === 0) {
-          setProgress("done", `Yeni kayıt yok: ${totalSkipped} kayıt zaten mevcut, hiçbir şey yüklenmedi.`);
+          if (hatalar.length && totalSkipped === 0) setProgress("err", `Yüklenemedi: ${hatalar.join(" • ")}`);
+          else setProgress("done", `Yeni kayıt yok: ${totalSkipped} kayıt zaten mevcut.${hataNot}`);
         } else {
           const temNot = totalTemettu ? `, ${totalTemettu} temettü` : "";
-          await waitForRatesAndRefresh(prevSha, `${totalAdded} kayıt yüklendi${temNot}${totalSkipped ? ` (${totalSkipped} mükerrer atlandı)` : ""}!`);
+          await waitForRatesAndRefresh(prevSha, `${totalAdded} kayıt yüklendi${temNot}${totalSkipped ? ` (${totalSkipped} mükerrer atlandı)` : ""}${hataNot}`);
         }
       } catch (err) {
         setProgress("err", `Hata: ${err.message}`);
