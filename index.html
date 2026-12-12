@@ -87,7 +87,7 @@
     .gold-col{color:var(--gold);font-weight:700}
     .div-col{color:var(--div);font-weight:700}
     .pos{color:var(--buy);font-weight:800}.neg{color:var(--sell);font-weight:800}.neu{color:var(--muted);font-weight:700}
-    .sub-eq{display:block;font-size:10px;color:var(--muted);font-weight:600}
+    .sub-eq{display:block;font-size:10px;color:var(--muted);font-weight:600;line-height:1.35}
     .sub-div{display:block;font-size:10px;color:var(--div);font-weight:700}
     .weight-wrap{display:inline-flex;flex-direction:column;align-items:flex-end;gap:3px;min-width:58px}
     .weight-bar{width:54px;height:4px;background:#1e293b;border-radius:99px;overflow:hidden}
@@ -957,9 +957,11 @@
       }
 
       tbody.innerHTML = rows.map(r => {
+        const kurumSira = (k) => k === "İş Bankası" ? 0 : (String(k).startsWith("Oyak") ? 1 : 2);
         const kurumOzet = Object.entries(r.kurum_dagilim)
+          .sort(([ka], [kb]) => (kurumSira(ka) - kurumSira(kb)) || ka.localeCompare(kb, "tr"))
           .map(([k, v]) => `${k === "İş Bankası" ? "İş" : (k === "Oyak Yatırım" ? "Oyak" : k)}: ${fmtTL(v, Number.isInteger(v) ? 0 : 2)}`)
-          .join(" • ");
+          .join("<br>");
         const negWarn = r.lot < -0.01 ? `<span class="badge b-satis" style="margin-left:5px;">⚠ Bölünme?</span>` : "";
         const turTag = r.tur !== "HİSSE" ? `<span class="badge b-fon" style="margin-left:5px;">${r.tur}</span>` : "";
         const kzCls = r.kz_tl === null ? "neu" : (r.kz_tl >= 0 ? "pos" : "neg");
