@@ -24,7 +24,7 @@
   "kayit": 1
  },
  "AKSA": {
-  "guncelleme": "2026-12-11",
+  "guncelleme": "2026-12-12",
   "bolunmeler": [],
   "temettuler": [],
   "kayit": 30
@@ -84,7 +84,7 @@
   "kayit": 1
  },
  "BETAE": {
-  "guncelleme": "2026-12-11",
+  "guncelleme": "2026-12-12",
   "bolunmeler": [],
   "temettuler": [],
   "kayit": 1
@@ -126,7 +126,7 @@
   "kayit": 34
  },
  "CLEBI": {
-  "guncelleme": "2026-12-11",
+  "guncelleme": "2026-12-12",
   "bolunmeler": [],
   "temettuler": [],
   "kayit": 31
@@ -138,7 +138,7 @@
   "kayit": 3
  },
  "DOAS": {
-  "guncelleme": "2026-12-11",
+  "guncelleme": "2026-12-12",
   "bolunmeler": [],
   "temettuler": [],
   "kayit": 26
@@ -180,7 +180,7 @@
   "kayit": 5
  },
  "ANHYT": {
-  "guncelleme": "2026-12-11",
+  "guncelleme": "2026-12-12",
   "bolunmeler": [],
   "temettuler": [],
   "kayit": 38
@@ -192,7 +192,7 @@
   "kayit": 4
  },
  "ENJSA": {
-  "guncelleme": "2026-12-11",
+  "guncelleme": "2026-12-12",
   "bolunmeler": [],
   "temettuler": [],
   "kayit": 10
@@ -210,13 +210,13 @@
   "kayit": 4
  },
  "FRMPL": {
-  "guncelleme": "2026-12-11",
+  "guncelleme": "2026-12-12",
   "bolunmeler": [],
   "temettuler": [],
   "kayit": 1
  },
  "FROTO": {
-  "guncelleme": "2026-12-11",
+  "guncelleme": "2026-12-12",
   "bolunmeler": [],
   "temettuler": [],
   "kayit": 53
@@ -234,7 +234,7 @@
   "kayit": 7
  },
  "GOLDA": {
-  "guncelleme": "2026-12-11",
+  "guncelleme": "2026-12-12",
   "bolunmeler": [],
   "temettuler": [],
   "kayit": 1
@@ -258,7 +258,7 @@
   "kayit": 1
  },
  "ISMEN": {
-  "guncelleme": "2026-12-11",
+  "guncelleme": "2026-12-12",
   "bolunmeler": [],
   "temettuler": [],
   "kayit": 34
@@ -306,7 +306,7 @@
   "kayit": 1
  },
  "MASFN": {
-  "guncelleme": "2026-12-11",
+  "guncelleme": "2026-12-12",
   "bolunmeler": [],
   "temettuler": [],
   "kayit": 1
@@ -330,7 +330,7 @@
   "kayit": 2
  },
  "METEN": {
-  "guncelleme": "2026-12-11",
+  "guncelleme": "2026-12-12",
   "bolunmeler": [],
   "temettuler": [],
   "kayit": 1
@@ -354,7 +354,7 @@
   "kayit": 2
  },
  "NETGL": {
-  "guncelleme": "2026-12-11",
+  "guncelleme": "2026-12-12",
   "bolunmeler": [],
   "temettuler": [],
   "kayit": 2
@@ -378,7 +378,7 @@
   "kayit": 5
  },
  "ORZAX": {
-  "guncelleme": "2026-12-11",
+  "guncelleme": "2026-12-12",
   "bolunmeler": [],
   "temettuler": [],
   "kayit": 1
@@ -414,7 +414,7 @@
   "kayit": 2
  },
  "SOHOE": {
-  "guncelleme": "2026-12-11",
+  "guncelleme": "2026-12-12",
   "bolunmeler": [],
   "temettuler": [],
   "kayit": 1
@@ -456,7 +456,7 @@
   "kayit": 1
  },
  "TTRAK": {
-  "guncelleme": "2026-12-11",
+  "guncelleme": "2026-12-12",
   "bolunmeler": [],
   "temettuler": [],
   "kayit": 29
@@ -492,7 +492,7 @@
   "kayit": 1
  },
  "ISDMR": {
-  "guncelleme": "2026-12-11",
+  "guncelleme": "2026-12-12",
   "bolunmeler": [],
   "temettuler": [],
   "kayit": 13
@@ -516,15 +516,27 @@
   "kayit": 31
  },
  "TRGYO": {
-  "guncelleme": "2026-12-11",
+  "guncelleme": "2026-12-12",
   "bolunmeler": [],
   "temettuler": [],
   "kayit": 16
  },
  "TUPRS": {
-  "guncelleme": "2026-12-11",
+  "guncelleme": "2026-12-12",
   "bolunmeler": [],
   "temettuler": [],
   "kayit": 32
+ },
+ "HEKTS": {
+  "guncelleme": "2026-12-12",
+  "bolunmeler": [],
+  "temettuler": [],
+  "kayit": 29
+ },
+ "INDES": {
+  "guncelleme": "2026-12-12",
+  "bolunmeler": [],
+  "temettuler": [],
+  "kayit": 25
  }
 }
