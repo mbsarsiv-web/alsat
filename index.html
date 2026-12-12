@@ -58,7 +58,7 @@
     .view-section.active{display:flex}
     .filter-toggle{display:none}
     .filters{display:grid;grid-template-columns:1.5fr repeat(4,1fr) auto;gap:6px;flex-shrink:0}
-    .filters-port{display:grid;grid-template-columns:1.5fr repeat(2,1fr) auto;gap:6px;flex-shrink:0}
+    .filters-port{display:grid;grid-template-columns:1.5fr 1fr auto;gap:6px;flex-shrink:0}
     .filters-stats{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:6px;flex-shrink:0}
     .filters input,.filters select,.filters-port input,.filters-port select,.filters-stats select{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;font-weight:600;outline:none;min-width:0}
     .filters input:focus,.filters select:focus,.filters-port input:focus,.filters-port select:focus,.filters-stats select:focus{border-color:var(--accent)}
@@ -252,7 +252,7 @@
         <div class="rate-strip" id="rateStrip">
           <span>Dolar <b class="usd" id="curUsd">-</b></span>
           <span>•</span>
-          <span>Gr Altın <b class="gold" id="curGold">-</b></span>
+          <span>GR Altın <b class="gold" id="curGold">-</b></span>
         </div>
         <div class="top-actions">
           <button class="btn btn-upload" id="btnUploadFile" type="button">📂 Dosya Yükle</button>
@@ -293,12 +293,8 @@
     <section class="view-section active" id="viewPortfolio">
       <div class="filters-port" id="boxPortFilters">
         <input type="text" id="pSearch" placeholder="Hisse kodu ara (ör. FROTO, AKSA)..." />
-        <button class="filter-toggle" type="button" data-target="boxPortFilters"><span>⚙️ Filtreler (Kurum / Durum)</span><span class="ft-arrow">▾</span></button>
+        <button class="filter-toggle" type="button" data-target="boxPortFilters"><span>⚙️ Filtreler (Kurum)</span><span class="ft-arrow">▾</span></button>
         <select id="pKurum" class="m-adv"><option value="">Tüm Kurumlar (Birleşik)</option></select>
-        <select id="pDurum" class="m-adv">
-          <option value="ACIK">Sadece Eldekiler (Lot ≥ 1)</option>
-          <option value="TUMU">Kapalı &amp; Küsüratları da Göster</option>
-        </select>
         <button class="btn m-adv" id="btnPortReset" type="button">Sıfırla</button>
       </div>
       <div class="table-wrap" tabindex="0">
@@ -312,7 +308,7 @@
               <th data-pcol="guncel_fiyat" class="num" tabindex="0">GÜNCEL FİYAT</th>
               <th data-pcol="guncel_deger_tl" class="num" tabindex="0">GÜNCEL DEĞER</th>
               <th data-pcol="kz_tl" class="num" tabindex="0">KÂR / ZARAR (TL)</th>
-              <th data-pcol="kz_usd_pct" class="num" tabindex="0" title="Dolar ve gram altın cinsinden getiri (%)">GETİRİ ($ / gr)</th>
+              <th data-pcol="kz_usd_pct" class="num" tabindex="0" title="Dolar ve gram altın cinsinden getiri (%)">GETİRİ ($ / GR)</th>
               <th data-pcol="agirlik" class="num" tabindex="0">AĞIRLIK</th>
             </tr>
           </thead>
@@ -412,8 +408,8 @@
           <div class="field">
             <label>İşlem Tipi</label>
             <select id="inTip">
-              <option value="ALIŞ">ALIŞ</option>
-              <option value="SATIŞ">SATIŞ</option>
+              <option value="ALIŞ">HİSSE ALIŞ</option>
+              <option value="SATIŞ">HİSSE SATIŞ</option>
               <option value="HALKA ARZ">HALKA ARZ</option>
               <option value="FON ALIŞ">FON ALIŞ</option>
               <option value="FON SATIŞ">FON SATIŞ</option>
@@ -473,6 +469,7 @@
     const CSV_HEADER = "TARIH,ARACI_KURUM,HISSE,ISLEM_TIPI,LOT_SAYISI,FIYAT,TOPLAM_DEGER";
     const KOD_ESLEME = { ENRYA: "ENERY" };
     const AY_ADLARI = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+    const TIP_SIRA = ["ALIŞ", "SATIŞ", "HALKA ARZ", "FON ALIŞ", "FON SATIŞ", "TEMETTÜ"];
 
     let allData = [];
     let allSplits = [];
@@ -495,6 +492,7 @@
       if (n === null || n === undefined || !isFinite(n)) return "-";
       return `${n > 0 ? "+" : ""}%${fmtTL(n, 1)}`;
     };
+    const fmtTip = (tip) => tip === "ALIŞ" ? "HİSSE ALIŞ" : (tip === "SATIŞ" ? "HİSSE SATIŞ" : tip);
     const fmtDate = (iso) => {
       if (!iso || !iso.includes("-")) return iso || "-";
       const [y, m, d] = iso.split("-");
@@ -699,10 +697,10 @@
       if (String(k || "").startsWith("Oyak")) return "kurum-oyak";
       return "kurum-diger";
     }
-    function fillSelect(id, values, label) {
+    function fillSelect(id, values, label, labelFn = (v) => v) {
       const el = document.getElementById(id);
       const prev = el.value;
-      el.innerHTML = `<option value="">${label}</option>` + values.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+      el.innerHTML = `<option value="">${label}</option>` + values.map(v => `<option value="${esc(v)}">${esc(labelFn(v))}</option>`).join("");
       if (values.includes(prev)) el.value = prev;
     }
 
@@ -724,11 +722,15 @@
 
       const kurumlar = [...new Set(allData.map(r => r.araci_kurum))].sort();
       const yillar = [...new Set(allData.map(r => r.tarih.slice(0, 4)))].sort().reverse();
+      const tipler = [...new Set(allData.map(r => r.islem_tipi))].sort((a, b) => {
+        const ia = TIP_SIRA.indexOf(a), ib = TIP_SIRA.indexOf(b);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a.localeCompare(b, "tr");
+      });
       fillSelect("fKurum", kurumlar, "Tüm Kurumlar");
       fillSelect("pKurum", kurumlar, "Tüm Kurumlar (Birleşik)");
       fillSelect("sKurum", kurumlar, "Tüm Kurumlar (Birleşik)");
       fillSelect("fHisse", [...new Set(allData.map(r => r.hisse))].sort(), "Tüm Hisseler / Fonlar");
-      fillSelect("fTip", [...new Set(allData.map(r => r.islem_tipi))].sort(), "Tüm İşlemler");
+      fillSelect("fTip", tipler, "Tüm İşlemler", fmtTip);
       fillSelect("fYil", yillar, "Tüm Yıllar");
       fillSelect("sYil", yillar, "Tüm Yıllar");
       updateHealthBadge();
@@ -756,7 +758,7 @@
     }
 
     // ==========================================
-    // PORTFÖY ÖZETİ (Yalnızca Hisseler — Fonlar hariç)
+    // PORTFÖY ÖZETİ (Yalnızca Lot ≥ 1 Hisseler)
     // ==========================================
     function computePortfolioRows(kurumFilter) {
       const tickerSet = new Set(allData.map(r => r.hisse));
@@ -890,14 +892,13 @@
     function renderPortfolio() {
       const q = document.getElementById("pSearch").value.trim().toUpperCase();
       const kurum = document.getElementById("pKurum").value;
-      const durum = document.getElementById("pDurum").value;
 
       const allRows = computePortfolioRows(kurum);
       const hisseRows = allRows.filter(r => r.tur === "HİSSE");
       const realizeTL = hisseRows.reduce((s, r) => s + (r.realiz_tl || 0), 0);
       const temettuTL = hisseRows.reduce((s, r) => s + (r.temettu_toplam || 0), 0);
       let rows = hisseRows.filter(r => {
-        if (durum === "ACIK" && r.lot < 1) return false;
+        if (r.lot < 1) return false;
         if (q && !r.hisse.includes(q)) return false;
         return true;
       });
@@ -948,18 +949,18 @@
 
       setKpis(
         { label: "Pozisyon", val: `${rows.length} Hisse`, sub: (kurum || "Tüm Hesaplar Birleşik") + (fiyatsizlar.length ? ` • ⚠ Fiyatsız: ${fiyatsizlar.slice(0, 4).join(", ")}${fiyatsizlar.length > 4 ? "…" : ""}` : "") },
-        { label: "Toplam Maliyet", val: `${fmtTL(topMaliyetTL)} ₺`, sub: `$${fmtTL(topMaliyetUsd)} • ${fmtTL(topMaliyetGr, 2)} gr` },
+        { label: "Toplam Maliyet", val: `${fmtTL(topMaliyetTL)} ₺`, sub: `$${fmtTL(topMaliyetUsd)} • ${fmtTL(topMaliyetGr, 2)} GR` },
         {
           label: "Güncel Değer",
           val: fiyatliSayisi > 0 ? `${fmtTL(topDegerTL)} ₺` : "Fiyat bekleniyor",
-          sub: fiyatliSayisi > 0 ? `$${fmtTL(topDegerUsd)} • ${fmtTL(topDegerGr, 2)} gr` : "guncelle.py çalışınca dolar",
+          sub: fiyatliSayisi > 0 ? `$${fmtTL(topDegerUsd)} • ${fmtTL(topDegerGr, 2)} GR` : "guncelle.py çalışınca dolar",
           color: "var(--ipo)",
         },
         {
           label: "Kâr / Zarar",
           val: kzGenelTL !== null ? `${kzGenelTL >= 0 ? "+" : ""}${fmtTL(kzGenelTL)} ₺ (${fmtPct(kzGenelPct)})` : "-",
           sub: kzGenelTL !== null
-            ? `$ ${fmtPct(kzGenelUsdPct)} • gr ${fmtPct(kzGenelGrPct)} • Realize: ${realizeTL >= 0 ? "+" : ""}${fmtTL(realizeTL, 0)} ₺ • Temettü: ${fmtTL(temettuTL, 0)} ₺`
+            ? `$ ${fmtPct(kzGenelUsdPct)} • GR ${fmtPct(kzGenelGrPct)} • Realize: ${realizeTL >= 0 ? "+" : ""}${fmtTL(realizeTL, 0)} ₺ • Temettü: ${fmtTL(temettuTL, 0)} ₺`
             : "-",
           color: kzGenelTL === null ? "var(--muted)" : (kzGenelTL >= 0 ? "var(--buy)" : "var(--sell)"),
         }
@@ -979,7 +980,6 @@
           .sort(([ka], [kb]) => (kurumSira(ka) - kurumSira(kb)) || ka.localeCompare(kb, "tr"))
           .map(([k, v]) => `${k === "İş Bankası" ? "İş" : (k === "Oyak Yatırım" ? "Oyak" : k)}: ${fmtTL(v, Number.isInteger(v) ? 0 : 2)}`)
           .join("<br>");
-        const negWarn = r.lot < -0.01 ? `<span class="badge b-satis" style="margin-left:5px;">⚠ Bölünme?</span>` : "";
         const kzCls = r.kz_tl === null ? "neu" : (r.kz_tl >= 0 ? "pos" : "neg");
         const usdCls = r.kz_usd_pct === null ? "neu" : (r.kz_usd_pct >= 0 ? "pos" : "neg");
         const grCls = r.kz_gr_pct === null ? "neu" : (r.kz_gr_pct >= 0 ? "pos" : "neg");
@@ -987,20 +987,20 @@
 
         return `
         <tr>
-          <td><span class="hisse-link" title="İşlemlerini görmek için tıklayın" onclick="jumpToTicker('${jsId(r.hisse)}')">${esc(r.hisse)}</span>${negWarn}
-            <span class="sub-eq">${kurumOzet || `${r.islem_sayisi} işlem (Kapalı)`}</span></td>
+          <td><span class="hisse-link" title="İşlemlerini görmek için tıklayın" onclick="jumpToTicker('${jsId(r.hisse)}')">${esc(r.hisse)}</span>
+            <span class="sub-eq">${kurumOzet}</span></td>
           <td class="num"><b>${fmtTL(r.lot, Number.isInteger(r.lot) ? 0 : 2)}</b></td>
-          <td class="num">${r.lot > 0 ? `${fmtTL(r.ort_maliyet_tl, r.ort_maliyet_tl < 1 ? 4 : (r.ort_maliyet_tl < 10 ? 6 : 4))} ₺` : "-"}
-            <span class="sub-eq">${r.lot > 0 ? `$${fmtTL(r.ort_maliyet_usd, 2)} • ${fmtTL(r.ort_maliyet_gr, 3)} gr` : ""}</span></td>
-          <td class="num">${r.lot > 0 ? `${fmtTL(r.maliyet_tl)} ₺` : "-"}
-            <span class="sub-eq">${r.lot > 0 ? `$${fmtTL(r.maliyet_usd)} • ${fmtTL(r.maliyet_gr, 2)} gr` : ""}</span>${temettuNot}</td>
+          <td class="num">${fmtTL(r.ort_maliyet_tl, r.ort_maliyet_tl < 1 ? 4 : (r.ort_maliyet_tl < 10 ? 6 : 4))} ₺
+            <span class="sub-eq">$${fmtTL(r.ort_maliyet_usd, 2)} • ${fmtTL(r.ort_maliyet_gr, 3)} GR</span></td>
+          <td class="num">${fmtTL(r.maliyet_tl)} ₺
+            <span class="sub-eq">$${fmtTL(r.maliyet_usd)} • ${fmtTL(r.maliyet_gr, 2)} GR</span>${temettuNot}</td>
           <td class="num">${r.guncel_fiyat !== null ? `${fmtTL(r.guncel_fiyat, 2)} ₺` : `<span class="neu">-</span>`}</td>
           <td class="num">${r.guncel_deger_tl !== null ? `<b>${fmtTL(r.guncel_deger_tl)} ₺</b>` : `<span class="neu">-</span>`}
-            <span class="sub-eq">${r.guncel_deger_tl !== null ? `$${fmtTL(r.guncel_deger_usd)} • ${fmtTL(r.guncel_deger_gr, 2)} gr` : ""}</span></td>
-          <td class="num ${kzCls}">${r.kz_tl !== null ? `${r.kz_tl >= 0 ? "+" : ""}${fmtTL(r.kz_tl)} ₺` : (r.lot === 0 && r.realiz_tl !== 0 ? `<span class="sub-eq">Realize: ${fmtTL(r.realiz_tl)} ₺</span>` : "-")}
+            <span class="sub-eq">${r.guncel_deger_tl !== null ? `$${fmtTL(r.guncel_deger_usd)} • ${fmtTL(r.guncel_deger_gr, 2)} GR` : ""}</span></td>
+          <td class="num ${kzCls}">${r.kz_tl !== null ? `${r.kz_tl >= 0 ? "+" : ""}${fmtTL(r.kz_tl)} ₺` : "-"}
             <span class="sub-eq ${kzCls}">${r.kz_pct !== null ? fmtPct(r.kz_pct) : ""}</span></td>
           <td class="num"><span class="${usdCls}">${r.kz_usd_pct !== null ? `$ ${fmtPct(r.kz_usd_pct)}` : "-"}</span>
-            <span class="sub-eq ${grCls}">${r.kz_gr_pct !== null ? `gr ${fmtPct(r.kz_gr_pct)}` : ""}</span></td>
+            <span class="sub-eq ${grCls}">${r.kz_gr_pct !== null ? `GR ${fmtPct(r.kz_gr_pct)}` : ""}</span></td>
           <td class="num"><div class="weight-wrap"><span>%${fmtTL(r.agirlik, 1)}</span>
             <div class="weight-bar"><div class="weight-fill" style="width:${Math.min(100, Math.max(0, r.agirlik))}%"></div></div></div></td>
         </tr>`;
@@ -1010,12 +1010,12 @@
       tfoot.innerHTML = `
         <tr>
           <td>TOPLAM (${rows.length})</td><td class="num">-</td><td class="num">-</td>
-          <td class="num">${fmtTL(topMaliyetTL)} ₺<span class="sub-eq">$${fmtTL(topMaliyetUsd)} • ${fmtTL(topMaliyetGr, 2)} gr</span></td>
+          <td class="num">${fmtTL(topMaliyetTL)} ₺<span class="sub-eq">$${fmtTL(topMaliyetUsd)} • ${fmtTL(topMaliyetGr, 2)} GR</span></td>
           <td class="num">-</td>
-          <td class="num">${fiyatliSayisi > 0 ? `${fmtTL(topDegerTL)} ₺` : "-"}<span class="sub-eq">${fiyatliSayisi > 0 ? `$${fmtTL(topDegerUsd)} • ${fmtTL(topDegerGr, 2)} gr` : ""}</span></td>
+          <td class="num">${fiyatliSayisi > 0 ? `${fmtTL(topDegerTL)} ₺` : "-"}<span class="sub-eq">${fiyatliSayisi > 0 ? `$${fmtTL(topDegerUsd)} • ${fmtTL(topDegerGr, 2)} GR` : ""}</span></td>
           <td class="num ${cls(kzGenelTL)}">${kzGenelTL !== null ? `${kzGenelTL >= 0 ? "+" : ""}${fmtTL(kzGenelTL)} ₺` : "-"}<span class="sub-eq">${kzGenelPct !== null ? fmtPct(kzGenelPct) : ""}</span></td>
           <td class="num"><span class="${cls(kzGenelUsdPct)}">${kzGenelUsdPct !== null ? `$ ${fmtPct(kzGenelUsdPct)}` : "-"}</span>
-            <span class="sub-eq ${cls(kzGenelGrPct)}">${kzGenelGrPct !== null ? `gr ${fmtPct(kzGenelGrPct)}` : ""}</span></td>
+            <span class="sub-eq ${cls(kzGenelGrPct)}">${kzGenelGrPct !== null ? `GR ${fmtPct(kzGenelGrPct)}` : ""}</span></td>
           <td class="num">%100,0</td>
         </tr>`;
     }
@@ -1043,7 +1043,7 @@
     };
 
     // ==========================================
-    // İŞLEM GEÇMİŞİ (Hisse + Fon tüm işlemler)
+    // İŞLEM GEÇMİŞİ (Hisse + Fon + Küsürat tüm işlemler)
     // ==========================================
     function renderLedger() {
       const q = document.getElementById("fSearch").value.trim().toUpperCase();
@@ -1083,9 +1083,9 @@
       const temettuNot = temettuTL > 0 ? ` • Temettü: ${fmtTL(temettuTL)} ₺` : "";
       setKpis(
         { label: "İşlem", val: islemSayisi.toLocaleString("tr-TR"), sub: rows.length > 0 ? `${fmtDate(dates[0])} – ${fmtDate(dates[dates.length - 1])}${temettuNot}` : "-" },
-        { label: "Toplam Alış", val: `${fmtTL(buyTL)} ₺`, sub: `$${fmtTL(buyUsd)} • ${fmtTL(buyGr, 2)} gr`, color: "var(--buy)" },
-        { label: "Toplam Satış", val: `${fmtTL(sellTL)} ₺`, sub: `$${fmtTL(sellUsd)} • ${fmtTL(sellGr, 2)} gr`, color: "var(--sell)" },
-        { label: "Net Yatırım", val: `${fmtTL(buyTL - sellTL)} ₺`, sub: `$${fmtTL(buyUsd - sellUsd)} • ${fmtTL(buyGr - sellGr, 2)} gr` }
+        { label: "Toplam Alış", val: `${fmtTL(buyTL)} ₺`, sub: `$${fmtTL(buyUsd)} • ${fmtTL(buyGr, 2)} GR`, color: "var(--buy)" },
+        { label: "Toplam Satış", val: `${fmtTL(sellTL)} ₺`, sub: `$${fmtTL(sellUsd)} • ${fmtTL(sellGr, 2)} GR`, color: "var(--sell)" },
+        { label: "Net Yatırım", val: `${fmtTL(buyTL - sellTL)} ₺`, sub: `$${fmtTL(buyUsd - sellUsd)} • ${fmtTL(buyGr - sellGr, 2)} GR` }
       );
 
       const tbody = document.getElementById("tbody");
@@ -1110,12 +1110,12 @@
           <td>${fmtDate(r.tarih)}</td>
           <td class="${kurumClass(r.araci_kurum)}">${esc(r.araci_kurum)}</td>
           <td class="hisse-kod">${esc(r.hisse)}${splitBadge}</td>
-          <td><span class="badge ${badgeClass(r.islem_tipi)}">${r.islem_tipi}</span></td>
+          <td><span class="badge ${badgeClass(r.islem_tipi)}">${esc(fmtTip(r.islem_tipi))}</span></td>
           <td class="num">${isTem ? "-" : fmtTL(lotVal, Number.isInteger(lotVal) ? 0 : 2)}</td>
           <td class="num">${isTem ? "-" : `${fmtTL(fiyatVal, fiyatVal < 1 ? 4 : 2)} ₺`}</td>
           <td class="num">${fmtTL(r.toplam_deger)} ₺${komisyonNot}${temNot}</td>
           <td class="num usd-col">${fmtTL(r.dolar_tl, 2)} ₺<span class="sub-eq">${fmtTL(r.dolar_karsiligi, 2)} $</span></td>
-          <td class="num gold-col">${fmtTL(r.gr_altin_tl, 2)} ₺<span class="sub-eq">${fmtTL(r.gr_altin_karsiligi, 2)} gr</span></td>
+          <td class="num gold-col">${fmtTL(r.gr_altin_tl, 2)} ₺<span class="sub-eq">${fmtTL(r.gr_altin_karsiligi, 2)} GR</span></td>
           <td style="text-align:center;">
             <button class="btn btn-danger btn-sm" type="button"
               data-del="${encodeURIComponent(JSON.stringify([r.kaynak || '', r.satir_no ?? -1, `${fmtDate(r.tarih)} ${r.hisse} ${isTem ? "temettü" : (r.lot_ham ?? r.lot) + " lot"}`, r.tarih, r.hisse, r.lot_ham ?? r.lot]))}">Sil</button>
@@ -1232,7 +1232,7 @@
         {
           label: "Aylık Ort. Alış",
           val: `${fmtTL(ortAlisAktif)} ₺`,
-          sub: `Takvim ort: ${fmtTL(ortAlisTakvim, 0)} ₺ • $${fmtTL(ortAlisUsd, 0)} • ${fmtTL(ortAlisGr, 2)} gr`,
+          sub: `Takvim ort: ${fmtTL(ortAlisTakvim, 0)} ₺ • $${fmtTL(ortAlisUsd, 0)} • ${fmtTL(ortAlisGr, 2)} GR`,
           color: "var(--buy)",
         },
         {
@@ -1319,11 +1319,11 @@
           <td class="num"><div class="stat-bar-wrap">
             <span style="color:var(--buy);font-weight:800;">${fmtTL(r.alis_tl)} ₺</span>
             <div class="stat-bar"><div class="stat-fill" style="width:${barPct}%"></div></div>
-            <span class="sub-eq">$${fmtTL(r.alis_usd, 0)} • ${fmtTL(r.alis_gr, 2)} gr</span>
+            <span class="sub-eq">$${fmtTL(r.alis_usd, 0)} • ${fmtTL(r.alis_gr, 2)} GR</span>
           </div></td>
-          <td class="num">${r.satis_tl > 0 ? `<span style="color:var(--sell);font-weight:700;">${fmtTL(r.satis_tl)} ₺</span><span class="sub-eq">$${fmtTL(r.satis_usd, 0)} • ${fmtTL(r.satis_gr, 2)} gr</span>` : `<span class="neu">-</span>`}</td>
+          <td class="num">${r.satis_tl > 0 ? `<span style="color:var(--sell);font-weight:700;">${fmtTL(r.satis_tl)} ₺</span><span class="sub-eq">$${fmtTL(r.satis_usd, 0)} • ${fmtTL(r.satis_gr, 2)} GR</span>` : `<span class="neu">-</span>`}</td>
           <td class="num ${netCls}">${r.net_tl >= 0 ? "+" : ""}${fmtTL(r.net_tl)} ₺
-            <span class="sub-eq">$${fmtTL(r.net_usd, 0)} • ${fmtTL(r.net_gr, 2)} gr</span></td>
+            <span class="sub-eq">$${fmtTL(r.net_usd, 0)} • ${fmtTL(r.net_gr, 2)} GR</span></td>
           <td class="num">${r.temettu_tl > 0 ? `<span class="div-col">${fmtTL(r.temettu_tl)} ₺</span>` : `<span class="neu">-</span>`}</td>
           <td class="num">${r.ort_tl > 0 ? `${fmtTL(r.ort_tl)} ₺` : `<span class="neu">-</span>`}
             <span class="sub-eq">${grup === "YIL" ? "aylık ort." : "alış başı"}</span></td>
@@ -1340,7 +1340,7 @@
           <td class="num ${topNetTL >= 0 ? "pos" : "neg"}">${topNetTL >= 0 ? "+" : ""}${fmtTL(topNetTL)} ₺<span class="sub-eq">Ort: ${fmtTL(ortNetAktif)} ₺/ay</span></td>
           <td class="num div-col">${fmtTL(topTemettuTL)} ₺<span class="sub-eq">Ort: ${fmtTL(topTemettuTL / ayBoleni)} ₺/ay</span></td>
           <td class="num">${topIslem > 0 ? `${fmtTL(topAlisTL / Math.max(monthList.reduce((s, m) => s + m.alis_adedi, 0), 1))} ₺` : "-"}<span class="sub-eq">genel alış ort.</span></td>
-          <td class="num">${fmtTL(topNetTL)} ₺<span class="sub-eq">$${fmtTL(topNetUsd, 0)} • ${fmtTL(topNetGr, 2)} gr</span></td>
+          <td class="num">${fmtTL(topNetTL)} ₺<span class="sub-eq">$${fmtTL(topNetUsd, 0)} • ${fmtTL(topNetGr, 2)} GR</span></td>
         </tr>`;
     }
 
@@ -1841,8 +1841,11 @@
         const lot = parseFlexNum(cols[idx("LOT_SAYISI")]);
         const fiyat = parseFlexNum(cols[idx("FIYAT")]);
         const toplam = idx("TOPLAM_DEGER") >= 0 ? parseFlexNum(cols[idx("TOPLAM_DEGER")]) : Number((lot * fiyat).toFixed(2));
+        let tipRaw = (cols[idx("ISLEM_TIPI")] || "ALIŞ").toUpperCase();
+        if (tipRaw === "HİSSE ALIŞ" || tipRaw === "HISSE ALIS") tipRaw = "ALIŞ";
+        else if (tipRaw === "HİSSE SATIŞ" || tipRaw === "HISSE SATIS") tipRaw = "SATIŞ";
         tx.push({ TARIH: tarih, ARACI_KURUM: cols[idx("ARACI_KURUM")] || "Diğer", HISSE: cleanTicker(cols[idx("HISSE")]),
-          ISLEM_TIPI: (cols[idx("ISLEM_TIPI")] || "ALIŞ").toUpperCase(), LOT_SAYISI: lot, FIYAT: fiyat, TOPLAM_DEGER: Number(toplam.toFixed(2)) });
+          ISLEM_TIPI: tipRaw, LOT_SAYISI: lot, FIYAT: fiyat, TOPLAM_DEGER: Number(toplam.toFixed(2)) });
       }
       return tx;
     }
@@ -1992,14 +1995,13 @@
       renderLedger();
     });
 
-    ["pSearch", "pKurum", "pDurum"].forEach(id => {
+    ["pSearch", "pKurum"].forEach(id => {
       document.getElementById(id).addEventListener("input", renderPortfolio);
       document.getElementById(id).addEventListener("change", renderPortfolio);
     });
     document.getElementById("btnPortReset").addEventListener("click", () => {
       document.getElementById("pSearch").value = "";
       document.getElementById("pKurum").value = "";
-      document.getElementById("pDurum").value = "ACIK";
       renderPortfolio();
     });
 
