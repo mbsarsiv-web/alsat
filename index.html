@@ -154,7 +154,7 @@
     }
 
     /* ==========================================
-       MOBİL (≤ 768px) — Doğal dikey kaydırma + Sabit ilk sütun + Açılır filtreler
+       MOBİL (≤ 768px) — Doğal dikey kaydırma + Dar sabit ilk sütun + Açılır filtreler
        ========================================== */
     @media (max-width:768px){
       html,body{height:auto;min-height:100vh;min-height:100dvh;overflow-y:auto;overflow-x:hidden;font-size:13px}
@@ -186,13 +186,26 @@
       .filters .btn,.filters-port .btn,.filters-stats .btn{min-height:40px;font-size:13px}
 
       .table-wrap{flex:none;overflow-x:auto;overflow-y:visible;border-radius:10px}
-      table{min-width:680px}
+      table{min-width:620px}
       thead th{position:static;padding:9px 7px;font-size:11px}
       tbody td{padding:9px 7px;font-size:12.5px}
       tfoot td{position:static;padding:9px 7px;font-size:12.5px}
-      /* Mobilde ilk sütunu (Hisse / Tarih / Dönem) solda sabit tut */
+      /* Mobilde ilk sütunu dar ve solda sabit tut */
       thead th:first-child,tbody td:first-child,tfoot td:first-child{
-        position:sticky;left:0;z-index:3;box-shadow:4px 0 10px rgba(0,0,0,.38)
+        position:sticky;left:0;z-index:3;box-shadow:4px 0 10px rgba(0,0,0,.38);
+        max-width:96px;overflow:hidden;text-overflow:ellipsis
+      }
+      #viewPortfolio thead th:first-child,
+      #viewPortfolio tbody td:first-child,
+      #viewPortfolio tfoot td:first-child{
+        width:76px;min-width:72px;max-width:82px;padding-left:7px;padding-right:6px
+      }
+      #viewPortfolio tbody td:first-child .sub-eq{display:none}
+      #viewPortfolio tfoot td:first-child{font-size:11px;white-space:normal;line-height:1.15}
+      #viewStats thead th:first-child,
+      #viewStats tbody td:first-child,
+      #viewStats tfoot td:first-child{
+        max-width:104px;white-space:normal;line-height:1.2
       }
       thead th:first-child,tfoot td:first-child{background:#162033;z-index:4}
       tbody tr:nth-child(odd) td:first-child{background:#111827}
