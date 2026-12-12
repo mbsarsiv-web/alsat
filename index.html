@@ -58,8 +58,8 @@
     .view-section.active{display:flex}
     .filter-toggle{display:none}
     .filters{display:grid;grid-template-columns:1.5fr repeat(4,1fr) auto;gap:6px;flex-shrink:0}
-    .filters-port{display:grid;grid-template-columns:1.5fr repeat(3,1fr) auto;gap:6px;flex-shrink:0}
-    .filters-stats{display:grid;grid-template-columns:repeat(4,1fr) auto;gap:6px;flex-shrink:0}
+    .filters-port{display:grid;grid-template-columns:1.5fr repeat(2,1fr) auto;gap:6px;flex-shrink:0}
+    .filters-stats{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:6px;flex-shrink:0}
     .filters input,.filters select,.filters-port input,.filters-port select,.filters-stats select{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;font-weight:600;outline:none;min-width:0}
     .filters input:focus,.filters select:focus,.filters-port input:focus,.filters-port select:focus,.filters-stats select:focus{border-color:var(--accent)}
     .table-wrap{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--panel);border:1px solid var(--border);border-radius:10px}
@@ -293,13 +293,8 @@
     <section class="view-section active" id="viewPortfolio">
       <div class="filters-port" id="boxPortFilters">
         <input type="text" id="pSearch" placeholder="Hisse kodu ara (ör. FROTO, AKSA)..." />
-        <button class="filter-toggle" type="button" data-target="boxPortFilters"><span>⚙️ Filtreler (Kurum / Tür / Durum)</span><span class="ft-arrow">▾</span></button>
+        <button class="filter-toggle" type="button" data-target="boxPortFilters"><span>⚙️ Filtreler (Kurum / Durum)</span><span class="ft-arrow">▾</span></button>
         <select id="pKurum" class="m-adv"><option value="">Tüm Kurumlar (Birleşik)</option></select>
-        <select id="pTur" class="m-adv">
-          <option value="HİSSE">Sadece Hisseler</option>
-          <option value="FON">Sadece Fonlar</option>
-          <option value="TUMU">Tümü (Hisse + Fon)</option>
-        </select>
         <select id="pDurum" class="m-adv">
           <option value="ACIK">Sadece Eldekiler (Lot ≥ 1)</option>
           <option value="TUMU">Kapalı &amp; Küsüratları da Göster</option>
@@ -329,10 +324,10 @@
 
     <section class="view-section" id="viewLedger">
       <div class="filters" id="boxLedgerFilters">
-        <input type="text" id="fSearch" placeholder="Hisse veya tarih ara (ör. FROTO, 2025, 2026-11)..." />
+        <input type="text" id="fSearch" placeholder="Hisse, fon veya tarih ara (ör. FROTO, 2025, 2026-11)..." />
         <button class="filter-toggle" type="button" data-target="boxLedgerFilters"><span>⚙️ Filtreler (Kurum / Hisse / İşlem / Yıl)</span><span class="ft-arrow">▾</span></button>
         <select id="fKurum" class="m-adv"><option value="">Tüm Kurumlar</option></select>
-        <select id="fHisse" class="m-adv"><option value="">Tüm Hisseler</option></select>
+        <select id="fHisse" class="m-adv"><option value="">Tüm Hisseler / Fonlar</option></select>
         <select id="fTip" class="m-adv"><option value="">Tüm İşlemler</option></select>
         <select id="fYil" class="m-adv"><option value="">Tüm Yıllar</option></select>
         <button class="btn m-adv" id="btnReset" type="button">Sıfırla</button>
@@ -343,7 +338,7 @@
             <tr>
               <th data-col="tarih" tabindex="0">TARİH ▼</th>
               <th data-col="araci_kurum" tabindex="0">ARACI KURUM</th>
-              <th data-col="hisse" tabindex="0">HİSSE</th>
+              <th data-col="hisse" tabindex="0">HİSSE / FON</th>
               <th data-col="islem_tipi" tabindex="0">İŞLEM</th>
               <th data-col="lot" class="num" id="thLot" tabindex="0">LOT SAYISI</th>
               <th data-col="fiyat" class="num" id="thFiyat" tabindex="0">FİYAT</th>
@@ -360,13 +355,8 @@
 
     <section class="view-section" id="viewStats">
       <div class="filters-stats" id="boxStatsFilters">
-        <button class="filter-toggle" type="button" data-target="boxStatsFilters"><span>⚙️ Filtreler (Kurum / Tür / Yıl / Dönem)</span><span class="ft-arrow">▾</span></button>
+        <button class="filter-toggle" type="button" data-target="boxStatsFilters"><span>⚙️ Filtreler (Kurum / Yıl / Dönem)</span><span class="ft-arrow">▾</span></button>
         <select id="sKurum" class="m-adv"><option value="">Tüm Kurumlar (Birleşik)</option></select>
-        <select id="sTur" class="m-adv">
-          <option value="HİSSE">Sadece Hisseler</option>
-          <option value="FON">Sadece Fonlar</option>
-          <option value="TUMU">Tümü (Hisse + Fon)</option>
-        </select>
         <select id="sYil" class="m-adv"><option value="">Tüm Yıllar</option></select>
         <select id="sGrup" class="m-adv">
           <option value="AY">Aylık Döküm</option>
@@ -737,7 +727,7 @@
       fillSelect("fKurum", kurumlar, "Tüm Kurumlar");
       fillSelect("pKurum", kurumlar, "Tüm Kurumlar (Birleşik)");
       fillSelect("sKurum", kurumlar, "Tüm Kurumlar (Birleşik)");
-      fillSelect("fHisse", [...new Set(allData.map(r => r.hisse))].sort(), "Tüm Hisseler");
+      fillSelect("fHisse", [...new Set(allData.map(r => r.hisse))].sort(), "Tüm Hisseler / Fonlar");
       fillSelect("fTip", [...new Set(allData.map(r => r.islem_tipi))].sort(), "Tüm İşlemler");
       fillSelect("fYil", yillar, "Tüm Yıllar");
       fillSelect("sYil", yillar, "Tüm Yıllar");
@@ -766,7 +756,7 @@
     }
 
     // ==========================================
-    // PORTFÖY ÖZETİ
+    // PORTFÖY ÖZETİ (Yalnızca Hisseler — Fonlar hariç)
     // ==========================================
     function computePortfolioRows(kurumFilter) {
       const tickerSet = new Set(allData.map(r => r.hisse));
@@ -900,16 +890,13 @@
     function renderPortfolio() {
       const q = document.getElementById("pSearch").value.trim().toUpperCase();
       const kurum = document.getElementById("pKurum").value;
-      const tur = document.getElementById("pTur").value;
       const durum = document.getElementById("pDurum").value;
 
       const allRows = computePortfolioRows(kurum);
       const hisseRows = allRows.filter(r => r.tur === "HİSSE");
       const realizeTL = hisseRows.reduce((s, r) => s + (r.realiz_tl || 0), 0);
       const temettuTL = hisseRows.reduce((s, r) => s + (r.temettu_toplam || 0), 0);
-      let rows = allRows.filter(r => {
-        if (tur === "HİSSE" && r.tur !== "HİSSE") return false;
-        if (tur === "FON" && r.tur !== "FON") return false;
+      let rows = hisseRows.filter(r => {
         if (durum === "ACIK" && r.lot < 1) return false;
         if (q && !r.hisse.includes(q)) return false;
         return true;
@@ -948,7 +935,7 @@
 
       const kzGenelTL = fiyatliSayisi > 0 ? (topDegerTL - fiyatliMaliyetTL) : null;
       window._lastPortRows = rows;
-      const fiyatsizlar = rows.filter(r => r.tur === "HİSSE" && r.lot > 0 && r.guncel_deger_tl === null).map(r => r.hisse);
+      const fiyatsizlar = rows.filter(r => r.lot > 0 && r.guncel_deger_tl === null).map(r => r.hisse);
       window._lastBreakdown = {
         kz: kzGenelTL, realize: realizeTL,
         temGelir: hisseRows.reduce((s, r) => s + (r.temettu_gelir || 0), 0),
@@ -960,7 +947,7 @@
       const kzGenelGrPct = (fiyatliSayisi > 0 && fiyatliMaliyetGr > 0) ? ((topDegerGr - fiyatliMaliyetGr) / fiyatliMaliyetGr) * 100 : null;
 
       setKpis(
-        { label: "Pozisyon", val: `${rows.length} ${tur === "FON" ? "Fon" : "Hisse"}`, sub: (kurum || "Tüm Hesaplar Birleşik") + (fiyatsizlar.length ? ` • ⚠ Fiyatsız: ${fiyatsizlar.slice(0, 4).join(", ")}${fiyatsizlar.length > 4 ? "…" : ""}` : "") },
+        { label: "Pozisyon", val: `${rows.length} Hisse`, sub: (kurum || "Tüm Hesaplar Birleşik") + (fiyatsizlar.length ? ` • ⚠ Fiyatsız: ${fiyatsizlar.slice(0, 4).join(", ")}${fiyatsizlar.length > 4 ? "…" : ""}` : "") },
         { label: "Toplam Maliyet", val: `${fmtTL(topMaliyetTL)} ₺`, sub: `$${fmtTL(topMaliyetUsd)} • ${fmtTL(topMaliyetGr, 2)} gr` },
         {
           label: "Güncel Değer",
@@ -993,7 +980,6 @@
           .map(([k, v]) => `${k === "İş Bankası" ? "İş" : (k === "Oyak Yatırım" ? "Oyak" : k)}: ${fmtTL(v, Number.isInteger(v) ? 0 : 2)}`)
           .join("<br>");
         const negWarn = r.lot < -0.01 ? `<span class="badge b-satis" style="margin-left:5px;">⚠ Bölünme?</span>` : "";
-        const turTag = r.tur !== "HİSSE" ? `<span class="badge b-fon" style="margin-left:5px;">${r.tur}</span>` : "";
         const kzCls = r.kz_tl === null ? "neu" : (r.kz_tl >= 0 ? "pos" : "neg");
         const usdCls = r.kz_usd_pct === null ? "neu" : (r.kz_usd_pct >= 0 ? "pos" : "neg");
         const grCls = r.kz_gr_pct === null ? "neu" : (r.kz_gr_pct >= 0 ? "pos" : "neg");
@@ -1001,7 +987,7 @@
 
         return `
         <tr>
-          <td><span class="hisse-link" title="İşlemlerini görmek için tıklayın" onclick="jumpToTicker('${jsId(r.hisse)}')">${esc(r.hisse)}</span>${turTag}${negWarn}
+          <td><span class="hisse-link" title="İşlemlerini görmek için tıklayın" onclick="jumpToTicker('${jsId(r.hisse)}')">${esc(r.hisse)}</span>${negWarn}
             <span class="sub-eq">${kurumOzet || `${r.islem_sayisi} işlem (Kapalı)`}</span></td>
           <td class="num"><b>${fmtTL(r.lot, Number.isInteger(r.lot) ? 0 : 2)}</b></td>
           <td class="num">${r.lot > 0 ? `${fmtTL(r.ort_maliyet_tl, r.ort_maliyet_tl < 1 ? 4 : (r.ort_maliyet_tl < 10 ? 6 : 4))} ₺` : "-"}
@@ -1057,7 +1043,7 @@
     };
 
     // ==========================================
-    // İŞLEM GEÇMİŞİ
+    // İŞLEM GEÇMİŞİ (Hisse + Fon tüm işlemler)
     // ==========================================
     function renderLedger() {
       const q = document.getElementById("fSearch").value.trim().toUpperCase();
@@ -1139,7 +1125,7 @@
     }
 
     // ==========================================
-    // İSTATİSTİKLER (AYLIK / YILLIK YATIRIM ANALİZİ)
+    // İSTATİSTİKLER (Yalnızca Hisseler — Fonlar hariç)
     // ==========================================
     function monthSpanCount(firstYm, lastYm) {
       if (!firstYm || !lastYm) return 0;
@@ -1150,7 +1136,6 @@
 
     function renderStats() {
       const kurum = document.getElementById("sKurum").value;
-      const tur = document.getElementById("sTur").value;
       const yil = document.getElementById("sYil").value;
       const grup = document.getElementById("sGrup").value;
 
@@ -1163,8 +1148,7 @@
         if (yil && !r.tarih.startsWith(yil)) return false;
         const isFon = r.islem_tipi.includes("FON");
         const ruchan = !isFon && isRuchan(r.hisse, tickerSet);
-        if (tur === "HİSSE" && (isFon || ruchan)) return false;
-        if (tur === "FON" && !isFon) return false;
+        if (isFon || ruchan) return false;
         return true;
       });
 
@@ -2008,24 +1992,22 @@
       renderLedger();
     });
 
-    ["pSearch", "pKurum", "pTur", "pDurum"].forEach(id => {
+    ["pSearch", "pKurum", "pDurum"].forEach(id => {
       document.getElementById(id).addEventListener("input", renderPortfolio);
       document.getElementById(id).addEventListener("change", renderPortfolio);
     });
     document.getElementById("btnPortReset").addEventListener("click", () => {
       document.getElementById("pSearch").value = "";
       document.getElementById("pKurum").value = "";
-      document.getElementById("pTur").value = "HİSSE";
       document.getElementById("pDurum").value = "ACIK";
       renderPortfolio();
     });
 
-    ["sKurum", "sTur", "sYil", "sGrup"].forEach(id => {
+    ["sKurum", "sYil", "sGrup"].forEach(id => {
       document.getElementById(id).addEventListener("change", renderStats);
     });
     document.getElementById("btnStatsReset").addEventListener("click", () => {
       document.getElementById("sKurum").value = "";
-      document.getElementById("sTur").value = "HİSSE";
       document.getElementById("sYil").value = "";
       document.getElementById("sGrup").value = "AY";
       renderStats();
@@ -2144,10 +2126,10 @@
           ${chip(`Lot tutan: ${k.tutan || 0}`, "ok")}
           ${chip(`Lot farklı: ${k.farkli || 0}`, k.farkli ? "bad" : "ok")}
           ${chip(`Negatif: ${k.negatif || 0}`, k.negatif ? "bad" : "ok")}
-          ${chip(`Bekleyen: ${k.bekleyen || 0}`, k.bekleyen ? "warn" : "ok")}
+          ${chip(`Bekleyen: ${k.bekleyen || 0}`, "warn")}
           ${chip(`Maliyet tutan: ${k.maliyet_tutan || 0}`, "ok")}
           ${chip(`Maliyet farklı: ${k.maliyet_farkli || 0}`, k.maliyet_farkli ? "bad" : "ok")}
-          ${chip(`Maliyet bekleyen: ${k.maliyet_bekleyen || 0}`, k.maliyet_bekleyen ? "warn" : "ok")}
+          ${chip(`Maliyet bekleyen: ${k.maliyet_bekleyen || 0}`, "warn")}
           ${chip(`Bölünme uyarısı: ${allUyarilar.length}`, allUyarilar.length ? "warn" : "ok")}
         </div></div>`;
 
