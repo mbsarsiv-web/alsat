@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Al-Sat İşlem & Portföy Takip</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -10,16 +10,17 @@
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
-    :root{--bg:#0b1120;--panel:#111827;--panel-2:#1e293b;--border:#263248;--text:#f8fafc;--muted:#94a3b8;--buy:#22c55e;--buy-bg:rgba(34,197,94,.14);--sell:#ef4444;--sell-bg:rgba(239,68,68,.14);--ipo:#38bdf8;--ipo-bg:rgba(56,189,248,.15);--fund:#f59e0b;--fund-bg:rgba(245,158,11,.15);--div:#c084fc;--div-bg:rgba(192,132,252,.16);--accent:#3b82f6;--gold:#fbbf24;--usd:#4ade80}
-    *{box-sizing:border-box;margin:0;padding:0}
-    html,body{height:100dvh;overflow:hidden;background:var(--bg);color:var(--text);font-family:'Google Sans Text','Inter',system-ui,-apple-system,sans-serif;font-size:14px}
-    .app{display:flex;flex-direction:column;height:100dvh;padding:8px 12px;gap:6px}
+    :root{--bg:#0b1120;--panel:#111827;--panel-2:#1e293b;--border:#263248;--text:#f8fafc;--muted:#94a3b8;--buy:#22c55e;--buy-bg:rgba(34,197,94,.14);--sell:#ef4444;--sell-bg:rgba(239,68,68,.14);--ipo:#38bdf8;--ipo-bg:rgba(56,189,248,.15);--fund:#f59e0b;--fund-bg:rgba(245,158,11,.15);--div:#c084fc;--div-bg:rgba(192,132,252,.16);--accent:#3b82f6;--gold:#fbbf24;--usd:#4ade80;--focus:#38bdf8}
+    *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+    html,body{height:100vh;height:100dvh;overflow:hidden;background:var(--bg);color:var(--text);font-family:'Google Sans Text','Inter',system-ui,-apple-system,sans-serif;font-size:14px}
+    :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+    .app{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:8px 12px;gap:6px}
     .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:7px 12px;flex-shrink:0;flex-wrap:wrap}
     .brand{display:flex;flex-direction:column;min-width:0}
     .brand h1{font-size:15px;font-weight:800;letter-spacing:.2px;line-height:1.2}
-    .brand small{color:var(--muted);font-size:11px;font-weight:600;white-space:nowrap}
+    .brand small{color:var(--muted);font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .nav-tabs{display:inline-flex;background:#0d1526;border:1px solid var(--border);border-radius:8px;padding:3px;gap:3px}
-    .nav-tab{background:transparent;color:var(--muted);border:none;border-radius:6px;padding:6px 13px;font-size:12px;font-weight:800;cursor:pointer;transition:.15s;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+    .nav-tab{background:transparent;color:var(--muted);border:none;border-radius:6px;padding:6px 13px;font-size:12px;font-weight:800;cursor:pointer;transition:.15s;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
     .nav-tab:hover{color:#fff}
     .nav-tab.active{background:var(--accent);color:#fff;box-shadow:0 2px 8px rgba(59,130,246,.35)}
     .top-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -27,7 +28,7 @@
     .rate-strip b.usd{color:var(--usd)}
     .rate-strip b.gold{color:var(--gold)}
     .top-actions{display:flex;gap:6px;align-items:center}
-    .btn{background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;transition:.15s;display:inline-flex;align-items:center;gap:5px}
+    .btn{background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;transition:.15s;display:inline-flex;align-items:center;justify-content:center;gap:5px}
     .btn:hover{background:#2c3c56}
     .btn:disabled{opacity:.55;cursor:not-allowed}
     .btn-upload{background:#16a34a;border-color:#16a34a;color:#fff}
@@ -40,6 +41,7 @@
     .btn-key{padding:7px 9px;font-size:13px}
     .btn-key.ok{border-color:rgba(34,197,94,.55);color:var(--buy)}
     .btn-key.missing{border-color:rgba(245,158,11,.65);color:var(--fund)}
+    .btn-tv.active{background:rgba(56,189,248,.22);border-color:var(--ipo);color:#e0f2fe}
     .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;flex-shrink:0}
     .kpi{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:6px 11px;display:flex;flex-direction:column;justify-content:center;min-width:0}
     .kpi-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
@@ -54,12 +56,13 @@
     @keyframes spin{to{transform:rotate(360deg)}}
     .view-section{display:none;flex-direction:column;flex:1;min-height:0;gap:6px}
     .view-section.active{display:flex}
+    .filter-toggle{display:none}
     .filters{display:grid;grid-template-columns:1.5fr repeat(4,1fr) auto;gap:6px;flex-shrink:0}
     .filters-port{display:grid;grid-template-columns:1.5fr repeat(3,1fr) auto;gap:6px;flex-shrink:0}
     .filters-stats{display:grid;grid-template-columns:repeat(4,1fr) auto;gap:6px;flex-shrink:0}
-    .filters input,.filters select,.filters-port input,.filters-port select,.filters-stats select{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;font-weight:600;outline:none}
+    .filters input,.filters select,.filters-port input,.filters-port select,.filters-stats select{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;font-weight:600;outline:none;min-width:0}
     .filters input:focus,.filters select:focus,.filters-port input:focus,.filters-port select:focus,.filters-stats select:focus{border-color:var(--accent)}
-    .table-wrap{flex:1;min-height:0;overflow:auto;background:var(--panel);border:1px solid var(--border);border-radius:10px}
+    .table-wrap{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--panel);border:1px solid var(--border);border-radius:10px}
     table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
     thead th{position:sticky;top:0;z-index:5;background:#162033;color:#cbd5e1;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;padding:9px;border-bottom:2px solid var(--border);cursor:pointer;user-select:none;white-space:nowrap;text-align:left}
     thead th.num,tbody td.num,tfoot td.num{text-align:right}
@@ -97,9 +100,9 @@
     .drop-overlay.show{display:flex}
     .drop-overlay h2{font-size:22px;color:#4ade80}
     .drop-overlay p{color:#cbd5e1;font-weight:600}
-    .modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,.8);display:none;align-items:center;justify-content:center;z-index:150;padding:14px}
+    .modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,.82);display:none;align-items:center;justify-content:center;z-index:150;padding:14px}
     .modal-backdrop.open{display:flex}
-    .modal{background:var(--panel);border:1px solid var(--border);border-radius:12px;width:100%;max-width:520px;max-height:90dvh;display:flex;flex-direction:column;overflow:hidden}
+    .modal{background:var(--panel);border:1px solid var(--border);border-radius:12px;width:100%;max-width:520px;max-height:90vh;max-height:90dvh;display:flex;flex-direction:column;overflow:hidden}
     .modal-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border);background:#162033;flex-shrink:0}
     .modal-head h2{font-size:15px;font-weight:800}
     .modal-body{padding:14px 16px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
@@ -110,12 +113,95 @@
     .field input:focus,.field select:focus{border-color:var(--accent)}
     .field input[readonly]{opacity:.7}
     .hint{font-size:12px;color:#cbd5e1;line-height:1.5;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.35);border-radius:8px;padding:10px}
-    @media (max-width:960px){
+
+    /* ==========================================
+       SMART TV MODU (Uzaktan okunabilirlik + Kumanda odak + Tek satır kompakt düzen)
+       ========================================== */
+    body.tv-mode{font-size:16px}
+    body.tv-mode .app{padding:10px 14px;gap:8px}
+    body.tv-mode .topbar{padding:8px 14px;gap:10px;flex-wrap:nowrap}
+    body.tv-mode .brand h1{font-size:18px}
+    body.tv-mode .brand small{font-size:12px;color:#cbd5e1}
+    body.tv-mode .nav-tab{padding:9px 15px;font-size:14px}
+    body.tv-mode .rate-strip{font-size:14px;padding:7px 12px}
+    body.tv-mode .btn{padding:9px 12px;font-size:13px}
+    body.tv-mode .kpi{padding:8px 13px;border-width:1.5px}
+    body.tv-mode .kpi-label{font-size:12px;color:#cbd5e1}
+    body.tv-mode .kpi-val{font-size:19px}
+    body.tv-mode .kpi-sub{font-size:12px;color:#cbd5e1}
+    body.tv-mode .filters input,body.tv-mode .filters select,
+    body.tv-mode .filters-port input,body.tv-mode .filters-port select,
+    body.tv-mode .filters-stats select{padding:9px 10px;font-size:14px}
+    body.tv-mode thead th{font-size:12px;padding:10px 7px;color:#e2e8f0}
+    body.tv-mode tbody td{font-size:15px;padding:10px 7px}
+    body.tv-mode tfoot td{font-size:15px;padding:10px 7px}
+    body.tv-mode .sub-eq{font-size:11.5px;color:#cbd5e1}
+    body.tv-mode .sub-div{font-size:11.5px}
+    body.tv-mode .badge{font-size:12px;padding:4px 8px}
+    body.tv-mode .weight-wrap{min-width:52px}
+    body.tv-mode .weight-bar{width:48px;height:5px}
+    body.tv-mode button:focus,body.tv-mode select:focus,body.tv-mode input:focus,body.tv-mode th:focus{
+      outline:3px solid #38bdf8;outline-offset:2px;box-shadow:0 0 0 5px rgba(56,189,248,.28)
+    }
+
+    /* ==========================================
+       TABLET (769px - 1024px)
+       ========================================== */
+    @media (max-width:1024px) and (min-width:769px){
       .kpis{grid-template-columns:repeat(2,1fr)}
-      .filters,.filters-port,.filters-stats{grid-template-columns:repeat(2,1fr)}
+      .filters,.filters-port,.filters-stats{grid-template-columns:repeat(3,1fr)}
+      tbody td,thead th,tfoot td{padding:7px 6px;font-size:12.5px}
+    }
+
+    /* ==========================================
+       MOBİL (≤ 768px) — Doğal dikey kaydırma + Sabit ilk sütun + Açılır filtreler
+       ========================================== */
+    @media (max-width:768px){
+      html,body{height:auto;min-height:100vh;min-height:100dvh;overflow-y:auto;overflow-x:hidden;font-size:13px}
+      .app{height:auto;min-height:100vh;min-height:100dvh;padding:8px 8px calc(14px + env(safe-area-inset-bottom, 0px));gap:8px}
+      .topbar{padding:10px;gap:8px;flex-direction:column;align-items:stretch}
+      .brand h1{font-size:15px}
+      .brand small{font-size:11px;white-space:normal;line-height:1.3}
+      .nav-tabs{display:grid;grid-template-columns:repeat(3,1fr);width:100%;padding:3px}
+      .nav-tab{padding:10px 4px;font-size:12px;min-height:40px}
+      .top-right{display:flex;flex-direction:column;align-items:stretch;gap:7px;width:100%}
+      .rate-strip{justify-content:center;padding:7px 10px;font-size:12px}
+      .top-actions{display:grid;grid-template-columns:1fr 1fr auto auto;gap:6px;width:100%}
+      .top-actions .btn{min-height:40px;padding:8px 8px;font-size:12px}
+      .kpis{grid-template-columns:repeat(2,1fr);gap:6px}
+      .kpi{padding:8px 10px}
+      .kpi-top{flex-direction:column;align-items:flex-start;gap:2px}
+      .kpi-label{font-size:10px}
+      .kpi-val{font-size:14px;white-space:normal;word-break:break-word}
+      .kpi-sub{font-size:10.5px;white-space:normal;line-height:1.3}
+
+      .view-section{flex:none;gap:8px}
+      .filter-toggle{display:inline-flex;width:100%;min-height:40px;justify-content:space-between;padding:8px 12px;background:var(--panel);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;font-weight:700;cursor:pointer}
+      .filters,.filters-port,.filters-stats{grid-template-columns:1fr;gap:7px}
+      .filters .m-adv,.filters-port .m-adv,.filters-stats .m-adv{display:none}
+      .filters.m-open .m-adv,.filters-port.m-open .m-adv,.filters-stats.m-open .m-adv{display:block}
+      .filters input,.filters select,.filters-port input,.filters-port select,.filters-stats select{
+        min-height:42px;font-size:16px;padding:8px 10px
+      }
+      .filters .btn,.filters-port .btn,.filters-stats .btn{min-height:40px;font-size:13px}
+
+      .table-wrap{flex:none;overflow-x:auto;overflow-y:visible;border-radius:10px}
+      table{min-width:680px}
+      thead th{position:static;padding:9px 7px;font-size:11px}
+      tbody td{padding:9px 7px;font-size:12.5px}
+      tfoot td{position:static;padding:9px 7px;font-size:12.5px}
+      /* Mobilde ilk sütunu (Hisse / Tarih / Dönem) solda sabit tut */
+      thead th:first-child,tbody td:first-child,tfoot td:first-child{
+        position:sticky;left:0;z-index:3;box-shadow:4px 0 10px rgba(0,0,0,.38)
+      }
+      thead th:first-child,tfoot td:first-child{background:#162033;z-index:4}
+      tbody tr:nth-child(odd) td:first-child{background:#111827}
+      tbody tr:nth-child(even) td:first-child{background:#162033}
+      tbody tr:hover td:first-child{background:#1d2e4c}
+
       .form-grid{grid-template-columns:1fr}
-      .app{padding:6px;gap:5px}
-      tbody td,thead th,tfoot td{padding:7px 6px;font-size:12px}
+      .field input,.field select{min-height:42px;font-size:16px}
+      .modal{max-height:92vh;max-height:92dvh}
     }
   </style>
 </head>
@@ -133,10 +219,10 @@
         <h1>AL-SAT İŞLEM & PORTFÖY TAKİP</h1>
         <small id="metaInfo">Veriler yükleniyor...</small>
       </div>
-      <div class="nav-tabs">
-        <button class="nav-tab active" data-view="viewPortfolio" type="button">📊 Portföy Özeti</button>
-        <button class="nav-tab" data-view="viewLedger" type="button">📋 İşlem Geçmişi</button>
-        <button class="nav-tab" data-view="viewStats" type="button">📈 İstatistikler</button>
+      <div class="nav-tabs" role="tablist">
+        <button class="nav-tab active" data-view="viewPortfolio" type="button" role="tab">📊 Portföy</button>
+        <button class="nav-tab" data-view="viewLedger" type="button" role="tab">📋 İşlemler</button>
+        <button class="nav-tab" data-view="viewStats" type="button" role="tab">📈 İstatistik</button>
       </div>
       <div class="top-right">
         <div class="rate-strip" id="rateStrip">
@@ -147,6 +233,7 @@
         <div class="top-actions">
           <button class="btn btn-upload" id="btnUploadFile" type="button">📂 Dosya Yükle</button>
           <button class="btn btn-primary" id="btnSingleOpen" type="button">+ Tek İşlem</button>
+          <button class="btn btn-tv" id="btnTvMode" type="button" title="Smart TV Modunu Aç / Kapat">📺 TV</button>
           <button class="btn btn-key missing" id="btnToken" type="button" title="GitHub Bağlantı Anahtarı">🔑</button>
         </div>
       </div>
@@ -179,33 +266,34 @@
     </div>
 
     <section class="view-section active" id="viewPortfolio">
-      <div class="filters-port">
+      <div class="filters-port" id="boxPortFilters">
         <input type="text" id="pSearch" placeholder="Hisse kodu ara (ör. FROTO, AKSA)..." />
-        <select id="pKurum"><option value="">Tüm Kurumlar (Birleşik)</option></select>
-        <select id="pTur">
+        <button class="filter-toggle" type="button" data-target="boxPortFilters"><span>⚙️ Filtreler (Kurum / Tür / Durum)</span><span class="ft-arrow">▾</span></button>
+        <select id="pKurum" class="m-adv"><option value="">Tüm Kurumlar (Birleşik)</option></select>
+        <select id="pTur" class="m-adv">
           <option value="HİSSE">Sadece Hisseler</option>
           <option value="FON">Sadece Fonlar</option>
           <option value="TUMU">Tümü (Hisse + Fon)</option>
         </select>
-        <select id="pDurum">
+        <select id="pDurum" class="m-adv">
           <option value="ACIK">Sadece Eldekiler (Lot ≥ 1)</option>
           <option value="TUMU">Kapalı &amp; Küsüratları da Göster</option>
         </select>
-        <button class="btn" id="btnPortReset" type="button">Sıfırla</button>
+        <button class="btn m-adv" id="btnPortReset" type="button">Sıfırla</button>
       </div>
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex="0">
         <table>
           <thead>
             <tr>
-              <th data-pcol="hisse">HİSSE</th>
-              <th data-pcol="lot" class="num">GÜNCEL LOT</th>
-              <th data-pcol="ort_maliyet_tl" class="num">ORT. MALİYET</th>
-              <th data-pcol="maliyet_tl" class="num">TOPLAM MALİYET ▼</th>
-              <th data-pcol="guncel_fiyat" class="num">GÜNCEL FİYAT</th>
-              <th data-pcol="guncel_deger_tl" class="num">GÜNCEL DEĞER</th>
-              <th data-pcol="kz_tl" class="num">KÂR / ZARAR (TL)</th>
-              <th data-pcol="kz_usd_pct" class="num">DOLAR / ALTIN GETİRİ</th>
-              <th data-pcol="agirlik" class="num">AĞIRLIK</th>
+              <th data-pcol="hisse" tabindex="0">HİSSE</th>
+              <th data-pcol="lot" class="num" tabindex="0">GÜNCEL LOT</th>
+              <th data-pcol="ort_maliyet_tl" class="num" tabindex="0">ORT. MALİYET</th>
+              <th data-pcol="maliyet_tl" class="num" tabindex="0">TOPLAM MALİYET ▼</th>
+              <th data-pcol="guncel_fiyat" class="num" tabindex="0">GÜNCEL FİYAT</th>
+              <th data-pcol="guncel_deger_tl" class="num" tabindex="0">GÜNCEL DEĞER</th>
+              <th data-pcol="kz_tl" class="num" tabindex="0">KÂR / ZARAR (TL)</th>
+              <th data-pcol="kz_usd_pct" class="num" tabindex="0">DOLAR / ALTIN</th>
+              <th data-pcol="agirlik" class="num" tabindex="0">AĞIRLIK</th>
             </tr>
           </thead>
           <tbody id="portTbody"><tr><td colspan="9" class="status">Portföy hesaplanıyor...</td></tr></tbody>
@@ -215,27 +303,28 @@
     </section>
 
     <section class="view-section" id="viewLedger">
-      <div class="filters">
+      <div class="filters" id="boxLedgerFilters">
         <input type="text" id="fSearch" placeholder="Hisse veya tarih ara (ör. FROTO, 2025, 2026-11)..." />
-        <select id="fKurum"><option value="">Tüm Kurumlar</option></select>
-        <select id="fHisse"><option value="">Tüm Hisseler</option></select>
-        <select id="fTip"><option value="">Tüm İşlemler</option></select>
-        <select id="fYil"><option value="">Tüm Yıllar</option></select>
-        <button class="btn" id="btnReset" type="button">Sıfırla</button>
+        <button class="filter-toggle" type="button" data-target="boxLedgerFilters"><span>⚙️ Filtreler (Kurum / Hisse / İşlem / Yıl)</span><span class="ft-arrow">▾</span></button>
+        <select id="fKurum" class="m-adv"><option value="">Tüm Kurumlar</option></select>
+        <select id="fHisse" class="m-adv"><option value="">Tüm Hisseler</option></select>
+        <select id="fTip" class="m-adv"><option value="">Tüm İşlemler</option></select>
+        <select id="fYil" class="m-adv"><option value="">Tüm Yıllar</option></select>
+        <button class="btn m-adv" id="btnReset" type="button">Sıfırla</button>
       </div>
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex="0">
         <table>
           <thead>
             <tr>
-              <th data-col="tarih">TARİH ▼</th>
-              <th data-col="araci_kurum">ARACI KURUM</th>
-              <th data-col="hisse">HİSSE</th>
-              <th data-col="islem_tipi">İŞLEM</th>
-              <th data-col="lot" class="num" id="thLot">LOT SAYISI</th>
-              <th data-col="fiyat" class="num" id="thFiyat">FİYAT</th>
-              <th data-col="toplam_deger" class="num">TOPLAM DEĞER (TL)</th>
-              <th data-col="dolar_tl" class="num">DOLAR (TL)</th>
-              <th data-col="gr_altin_tl" class="num">GR ALTIN (TL)</th>
+              <th data-col="tarih" tabindex="0">TARİH ▼</th>
+              <th data-col="araci_kurum" tabindex="0">ARACI KURUM</th>
+              <th data-col="hisse" tabindex="0">HİSSE</th>
+              <th data-col="islem_tipi" tabindex="0">İŞLEM</th>
+              <th data-col="lot" class="num" id="thLot" tabindex="0">LOT SAYISI</th>
+              <th data-col="fiyat" class="num" id="thFiyat" tabindex="0">FİYAT</th>
+              <th data-col="toplam_deger" class="num" tabindex="0">TOPLAM DEĞER (TL)</th>
+              <th data-col="dolar_tl" class="num" tabindex="0">DOLAR (TL)</th>
+              <th data-col="gr_altin_tl" class="num" tabindex="0">GR ALTIN (TL)</th>
               <th style="text-align:center;cursor:default;">SİL</th>
             </tr>
           </thead>
@@ -245,32 +334,33 @@
     </section>
 
     <section class="view-section" id="viewStats">
-      <div class="filters-stats">
-        <select id="sKurum"><option value="">Tüm Kurumlar (Birleşik)</option></select>
-        <select id="sTur">
+      <div class="filters-stats" id="boxStatsFilters">
+        <button class="filter-toggle" type="button" data-target="boxStatsFilters"><span>⚙️ Filtreler (Kurum / Tür / Yıl / Dönem)</span><span class="ft-arrow">▾</span></button>
+        <select id="sKurum" class="m-adv"><option value="">Tüm Kurumlar (Birleşik)</option></select>
+        <select id="sTur" class="m-adv">
           <option value="HİSSE">Sadece Hisseler</option>
           <option value="FON">Sadece Fonlar</option>
           <option value="TUMU">Tümü (Hisse + Fon)</option>
         </select>
-        <select id="sYil"><option value="">Tüm Yıllar</option></select>
-        <select id="sGrup">
+        <select id="sYil" class="m-adv"><option value="">Tüm Yıllar</option></select>
+        <select id="sGrup" class="m-adv">
           <option value="AY">Aylık Döküm</option>
           <option value="YIL">Yıllık Özet</option>
         </select>
-        <button class="btn" id="btnStatsReset" type="button">Sıfırla</button>
+        <button class="btn m-adv" id="btnStatsReset" type="button">Sıfırla</button>
       </div>
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex="0">
         <table>
           <thead>
             <tr>
-              <th data-scol="donem">DÖNEM ▼</th>
-              <th data-scol="islem_sayisi" class="num">İŞLEM ADEDİ</th>
-              <th data-scol="alis_tl" class="num">TOPLAM ALIŞ (TL)</th>
-              <th data-scol="satis_tl" class="num">TOPLAM SATIŞ (TL)</th>
-              <th data-scol="net_tl" class="num">NET YATIRIM (TL)</th>
-              <th data-scol="temettu_tl" class="num">TEMETTÜ (TL)</th>
-              <th data-scol="ort_tl" class="num" id="thStatOrt">İŞLEM BAŞI ORT.</th>
-              <th data-scol="kumulatif_tl" class="num">KÜMÜLATİF NET (TL)</th>
+              <th data-scol="donem" tabindex="0">DÖNEM ▼</th>
+              <th data-scol="islem_sayisi" class="num" tabindex="0">İŞLEM ADEDİ</th>
+              <th data-scol="alis_tl" class="num" tabindex="0">TOPLAM ALIŞ (TL)</th>
+              <th data-scol="satis_tl" class="num" tabindex="0">TOPLAM SATIŞ (TL)</th>
+              <th data-scol="net_tl" class="num" tabindex="0">NET YATIRIM (TL)</th>
+              <th data-scol="temettu_tl" class="num" tabindex="0">TEMETTÜ (TL)</th>
+              <th data-scol="ort_tl" class="num" id="thStatOrt" tabindex="0">İŞLEM BAŞI ORT.</th>
+              <th data-scol="kumulatif_tl" class="num" tabindex="0">KÜMÜLATİF NET (TL)</th>
             </tr>
           </thead>
           <tbody id="statsTbody"><tr><td colspan="8" class="status">İstatistikler hesaplanıyor...</td></tr></tbody>
@@ -393,6 +483,72 @@
     };
     const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     const getToken = () => localStorage.getItem("alsat_token") || "";
+
+    // ==========================================
+    // SMART TV MODU (Otomatik algılama + Manuel buton + Kumanda kısayolları)
+    // ==========================================
+    function isSmartTvAgent() {
+      const ua = navigator.userAgent || "";
+      return /Tizen|Web0S|WebOS|SmartTV|SMART-TV|HbbTV|NetCast|BRAVIA|Android TV|GoogleTV|AFT[A-Z]|Roku|Viera|Aquos|Hisense|AppleTV/i.test(ua);
+    }
+
+    function applyTvMode(enabled, persist = true) {
+      document.body.classList.toggle("tv-mode", enabled);
+      const btn = document.getElementById("btnTvMode");
+      if (btn) {
+        btn.classList.toggle("active", enabled);
+        btn.textContent = enabled ? "📺 TV: Açık" : "📺 TV";
+      }
+      if (persist) localStorage.setItem("alsat_tv_mode", enabled ? "1" : "0");
+    }
+
+    function initTvMode() {
+      const saved = localStorage.getItem("alsat_tv_mode");
+      if (saved === "1") applyTvMode(true, false);
+      else if (saved === "0") applyTvMode(false, false);
+      else if (isSmartTvAgent()) applyTvMode(true, false);
+    }
+
+    document.getElementById("btnTvMode").addEventListener("click", () => {
+      applyTvMode(!document.body.classList.contains("tv-mode"), true);
+    });
+
+    // Kumanda / Klavye ile kolay gezinme (input/select dışındayken)
+    window.addEventListener("keydown", (e) => {
+      const tag = (document.activeElement && document.activeElement.tagName || "").toUpperCase();
+      const inField = tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
+      const modalOpen = document.querySelector(".modal-backdrop.open");
+      if (e.key === "Escape" && modalOpen) {
+        modalOpen.classList.remove("open");
+        return;
+      }
+      if (inField || modalOpen) return;
+
+      if (e.key === "1") { switchMainView("viewPortfolio"); return; }
+      if (e.key === "2") { switchMainView("viewLedger"); return; }
+      if (e.key === "3") { switchMainView("viewStats"); return; }
+
+      const activeWrap = document.querySelector(".view-section.active .table-wrap");
+      if (!activeWrap) return;
+      if (e.key === "ArrowDown" || e.key === "PageDown") {
+        e.preventDefault();
+        activeWrap.scrollBy({ top: e.key === "PageDown" ? 360 : 90, behavior: "smooth" });
+      } else if (e.key === "ArrowUp" || e.key === "PageUp") {
+        e.preventDefault();
+        activeWrap.scrollBy({ top: e.key === "PageUp" ? -360 : -90, behavior: "smooth" });
+      }
+    });
+
+    // Mobil açılır filtre paneli
+    document.querySelectorAll(".filter-toggle").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const box = document.getElementById(btn.dataset.target);
+        if (!box) return;
+        const opened = box.classList.toggle("m-open");
+        const arrow = btn.querySelector(".ft-arrow");
+        if (arrow) arrow.textContent = opened ? "▴" : "▾";
+      });
+    });
 
     function isRuchan(hisse, tickerSet) {
       const h = String(hisse || "").toUpperCase();
@@ -1392,7 +1548,6 @@
       return tx;
     }
 
-    // Oyak Yatırım "İŞLEM SONUÇ FORMU" (tekil veya birleştirilmiş PDF) ayrıştırıcı
     function parseOyakIslemSonucFormu(pages, kurumLabel = "Oyak Yatırım") {
       const tx = [];
       for (const pageItems of pages) {
@@ -1663,7 +1818,7 @@
     }
 
     // ==========================================
-    // OTOMATİK DOSYA YÜKLEME (hesap bazlı dosya adı + hata toleranslı)
+    // OTOMATİK DOSYA YÜKLEME
     // ==========================================
     async function processAndUploadFiles(fileList) {
       const files = Array.from(fileList || []);
@@ -1835,7 +1990,7 @@
 
     function bindSort(selector, attr, getState, setState, render, defaultDirFor) {
       document.querySelectorAll(selector).forEach(th => {
-        th.addEventListener("click", () => {
+        const trigger = () => {
           const col = th.dataset[attr];
           const st = getState();
           let dir = st.dir;
@@ -1845,13 +2000,16 @@
           scope.querySelectorAll("th").forEach(x => { x.textContent = x.textContent.replace(/ [▲▼]$/, ""); });
           th.textContent += dir === -1 ? " ▼" : " ▲";
           render();
-        });
+        };
+        th.addEventListener("click", trigger);
+        th.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); trigger(); } });
       });
     }
     bindSort("thead th[data-col]", "col", () => ({ col: sortCol, dir: sortDir }), (c, d) => { sortCol = c; sortDir = d; }, renderLedger, c => c === "tarih" ? -1 : 1);
     bindSort("thead th[data-pcol]", "pcol", () => ({ col: pSortCol, dir: pSortDir }), (c, d) => { pSortCol = c; pSortDir = d; }, renderPortfolio, c => c === "hisse" ? 1 : -1);
     bindSort("thead th[data-scol]", "scol", () => ({ col: sSortCol, dir: sSortDir }), (c, d) => { sSortCol = c; sSortDir = d; }, renderStats, c => c === "donem" ? -1 : -1);
 
+    initTvMode();
     refreshKeyBtn();
     loadData();
   </script>
