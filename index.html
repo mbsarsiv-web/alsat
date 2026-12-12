@@ -166,8 +166,8 @@
       .nav-tab{padding:10px 4px;font-size:12px;min-height:40px}
       .top-right{display:flex;flex-direction:column;align-items:stretch;gap:7px;width:100%}
       .rate-strip{justify-content:center;padding:7px 10px;font-size:12px}
-      .top-actions{display:grid;grid-template-columns:1fr 1fr auto auto;gap:6px;width:100%}
-      .top-actions .btn{min-height:40px;padding:8px 8px;font-size:12px}
+      .top-actions{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+      .top-actions .btn{flex:1 1 auto;min-height:40px;padding:8px 8px;font-size:12px}
       .kpis{grid-template-columns:repeat(2,1fr);gap:6px}
       .kpi{padding:8px 10px}
       .kpi-top{flex-direction:column;align-items:flex-start;gap:2px}
@@ -217,11 +217,8 @@
       .modal{max-height:92vh;max-height:92dvh}
     }
 
-    /* ===== EK: KPI taşma, gizlilik, tek-TL, kontrol paneli ===== */
+    /* ===== EK: KPI taşma ve kontrol paneli ===== */
     #kpi4Sub{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3}
-    body.privacy .kpi-val,body.privacy .kpi-sub,body.privacy td.num,body.privacy .sub-eq,body.privacy .sub-div{filter:blur(7px);user-select:none}
-    body.tek-tl .sub-eq.fx{display:none}
-    .btn-priv.active,.btn-fx.active{background:rgba(56,189,248,.22);border-color:var(--ipo);color:#e0f2fe}
     .modal.wide{max-width:920px}
     .mini-scroll{overflow:auto;max-height:280px;border:1px solid var(--border);border-radius:8px}
     .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -230,10 +227,6 @@
     .chip.warn{color:var(--fund);border-color:rgba(245,158,11,.55)}
     .chip.bad{color:var(--sell);border-color:rgba(239,68,68,.55)}
     .h-title{font-size:12px;font-weight:800;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
-    @media (max-width:768px){
-      .top-actions{display:flex;flex-wrap:wrap}
-      .top-actions .btn{flex:1 1 auto}
-    }
   </style>
 </head>
 <body>
@@ -265,11 +258,8 @@
           <button class="btn btn-upload" id="btnUploadFile" type="button">📂 Dosya Yükle</button>
           <button class="btn btn-primary" id="btnSingleOpen" type="button">+ Tek İşlem</button>
           <button class="btn btn-tv" id="btnTvMode" type="button" title="Smart TV Modunu Aç / Kapat">📺 TV</button>
-          <button class="btn btn-fx" id="btnFx" type="button" title="Dolar / altın karşılıklarını gizle-göster">💱 Yalnız TL</button>
-          <button class="btn btn-priv" id="btnPrivacy" type="button" title="Tutarları gizle (gizlilik modu)">👁</button>
           <button class="btn" id="btnExport" type="button" title="Aktif tabloyu CSV olarak indir">⬇ CSV</button>
           <button class="btn btn-key ok" id="btnHealth" type="button" title="Kontrol ve getiri özeti">🩺</button>
-          <button class="btn btn-key missing" id="btnToken" type="button" title="GitHub Bağlantı Anahtarı">🔑</button>
         </div>
       </div>
     </header>
@@ -603,14 +593,6 @@
       return false;
     }
 
-    function refreshKeyBtn() {
-      const btn = document.getElementById("btnToken");
-      const has = !!getToken();
-      btn.classList.toggle("ok", has);
-      btn.classList.toggle("missing", !has);
-      btn.title = has ? "GitHub bağlantısı aktif" : "GitHub Token gerekli (1 kerelik)";
-    }
-
     function setProgress(state, text) {
       const bar = document.getElementById("progressBar");
       const spin = document.getElementById("progressSpin");
@@ -705,12 +687,12 @@
 
     function rowsToCsv(rows) {
       const lines = [CSV_HEADER];
-      const esc = (v) => {
+      const escCsv = (v) => {
         const s = String(v ?? "").trim();
         return s.includes(",") ? `"${s.replace(/"/g, '""')}"` : s;
       };
       for (const r of rows) {
-        lines.push([esc(r.TARIH), esc(r.ARACI_KURUM), esc(r.HISSE), esc(r.ISLEM_TIPI), r.LOT_SAYISI, r.FIYAT, r.TOPLAM_DEGER].join(","));
+        lines.push([escCsv(r.TARIH), escCsv(r.ARACI_KURUM), escCsv(r.HISSE), escCsv(r.ISLEM_TIPI), r.LOT_SAYISI, r.FIYAT, r.TOPLAM_DEGER].join(","));
       }
       return lines.join("\n") + "\n";
     }
@@ -1983,13 +1965,11 @@
     document.getElementById("btnCloseSingle").addEventListener("click", () => document.getElementById("singleModal").classList.remove("open"));
     document.getElementById("singleModal").addEventListener("click", (e) => { if (e.target.id === "singleModal") e.target.classList.remove("open"); });
 
-    document.getElementById("btnToken").addEventListener("click", openTokenModal);
     document.getElementById("btnCloseToken").addEventListener("click", () => { pendingAction = null; document.getElementById("tokenModal").classList.remove("open"); });
     document.getElementById("btnSaveToken").addEventListener("click", () => {
       const val = document.getElementById("cfgToken").value.trim();
       if (!val) { alert("Lütfen geçerli bir GitHub Token yapıştırın."); return; }
       localStorage.setItem("alsat_token", val);
-      refreshKeyBtn();
       document.getElementById("tokenModal").classList.remove("open");
       if (pendingAction) { const fn = pendingAction; pendingAction = null; fn(); }
       else setProgress("done", "✔ GitHub bağlantısı kaydedildi.");
@@ -1998,7 +1978,6 @@
       if (!confirm("Kayıtlı GitHub Token silinsin mi?")) return;
       localStorage.removeItem("alsat_token");
       document.getElementById("cfgToken").value = "";
-      refreshKeyBtn();
       document.getElementById("tokenModal").classList.remove("open");
     });
 
@@ -2088,37 +2067,6 @@
         const a = JSON.parse(decodeURIComponent(b.dataset.del));
         window.deleteSingleRow(a[0], a[1], a[2], a[3], a[4], a[5]);
       } catch (_) {}
-    });
-
-    // Gizlilik modu
-    function applyPrivacy(on, persist = true) {
-      document.body.classList.toggle("privacy", on);
-      document.getElementById("btnPrivacy").classList.toggle("active", on);
-      if (persist) localStorage.setItem("alsat_privacy", on ? "1" : "0");
-    }
-    document.getElementById("btnPrivacy").addEventListener("click", () => applyPrivacy(!document.body.classList.contains("privacy")));
-    applyPrivacy(localStorage.getItem("alsat_privacy") === "1", false);
-
-    // Yalnız TL görünümü ($ ve gr satırlarını gizler)
-    function applyTekTl(on, persist = true) {
-      document.body.classList.toggle("tek-tl", on);
-      const b = document.getElementById("btnFx");
-      b.classList.toggle("active", on);
-      b.textContent = on ? "💱 TL: Açık" : "💱 Yalnız TL";
-      if (persist) localStorage.setItem("alsat_tek_tl", on ? "1" : "0");
-    }
-    document.getElementById("btnFx").addEventListener("click", () => applyTekTl(!document.body.classList.contains("tek-tl")));
-    applyTekTl(localStorage.getItem("alsat_tek_tl") === "1", false);
-
-    const fxObserver = new MutationObserver(() => {
-      document.querySelectorAll(".sub-eq:not([data-fx])").forEach(el => {
-        el.dataset.fx = "1";
-        if (/\$|\bgr\b/.test(el.textContent)) el.classList.add("fx");
-      });
-    });
-    ["portTbody", "portTfoot", "tbody", "statsTbody", "statsTfoot"].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) fxObserver.observe(el, { childList: true });
     });
 
     // CSV dışa aktarma (Excel TR uyumlu: ; ayırıcı, virgüllü ondalık, BOM)
@@ -2244,7 +2192,6 @@
     document.getElementById("healthModal").addEventListener("click", (e) => { if (e.target.id === "healthModal") e.target.classList.remove("open"); });
 
     initTvMode();
-    refreshKeyBtn();
     loadData();
   </script>
 </body>
