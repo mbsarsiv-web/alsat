@@ -8,8 +8,8 @@ on:
       - "guncelle.py"
       - ".github/workflows/guncelle.yml"
   schedule:
-    # Hafta içi Pazartesi-Cuma, Türkiye saatiyle 10:15 - 19:15 arası her saat başı (UTC 07:15 - 16:15)
-    - cron: "15 7-16 * * 1-5"
+    # Hafta içi Pazartesi-Cuma, Türkiye saatiyle 10:07 - 19:37 arası her 30 dakikada bir (UTC 07:07 - 16:37)
+    - cron: "7,37 7-16 * * 1-5"
   workflow_dispatch:
 
 permissions:
