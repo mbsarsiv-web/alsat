@@ -2247,3 +2247,155 @@
           setState(col, dir);
           const scope = th.closest("thead");
           scope.query
+scope.querySelectorAll("th").forEach(x => { x.textContent = x.textContent.replace(/ [▲▼]$/, ""); });
+          th.textContent += dir === -1 ? " ▼" : " ▲";
+          render();
+        };
+        th.addEventListener("click", trigger);
+        th.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); trigger(); } });
+      });
+    }
+    bindSort("thead th[data-col]", "col", () => ({ col: sortCol, dir: sortDir }), (c, d) => { sortCol = c; sortDir = d; }, renderLedger, c => c === "tarih" ? -1 : 1);
+    bindSort("thead th[data-pcol]", "pcol", () => ({ col: pSortCol, dir: pSortDir }), (c, d) => { pSortCol = c; pSortDir = d; }, renderPortfolio, c => c === "hisse" ? 1 : -1);
+    bindSort("thead th[data-scol]", "scol", () => ({ col: sSortCol, dir: sSortDir }), (c, d) => { sSortCol = c; sSortDir = d; }, renderStats, c => c === "donem" ? -1 : -1);
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+    function jsId(s) { return String(s ?? "").replace(/[^A-Za-z0-9_.\-]/g, ""); }
+    const nz = (v, d = 2) => (v === null || v === undefined || !isFinite(v)) ? "-" : fmtTL(v, d);
+
+    document.getElementById("tbody").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-del]");
+      if (!b) return;
+      try {
+        const a = JSON.parse(decodeURIComponent(b.dataset.del));
+        window.deleteSingleRow(a[0], a[1], a[2], a[3], a[4], a[5]);
+      } catch (_) {}
+    });
+
+    function downloadCsv(filename, cols, rows) {
+      const cell = (v) => {
+        if (v === null || v === undefined) return "";
+        let s = typeof v === "number" ? String(v).replace(".", ",") : String(v);
+        if (/[;"\n]/.test(s)) s = `"${s.replace(/"/g, '""')}"`;
+        return s;
+      };
+      const lines = [cols.map(c => c[1]).join(";")];
+      for (const r of rows) lines.push(cols.map(c => cell(r[c[0]])).join(";"));
+      const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    }
+    document.getElementById("btnExport").addEventListener("click", () => {
+      const stamp = new Date().toISOString().slice(0, 10);
+      if (activeView === "viewPortfolio" && window._lastPortRows) {
+        downloadCsv(`portfoy_${stamp}.csv`, [
+          ["hisse", "HISSE"], ["lot", "LOT"], ["ort_maliyet_tl", "ORT_MALIYET_TL"], ["ort_ham_maliyet_tl", "HAM_ORT_MALIYET_TL"], ["maliyet_tl", "TOPLAM_MALIYET_TL"],
+          ["guncel_fiyat", "GUNCEL_FIYAT"], ["guncel_deger_tl", "GUNCEL_DEGER_TL"], ["kz_tl", "KAR_ZARAR_TL"],
+          ["kz_pct", "KAR_ZARAR_YUZDE"], ["kz_usd_pct", "DOLAR_GETIRI_YUZDE"], ["kz_gr_pct", "ALTIN_GETIRI_YUZDE"], ["agirlik", "AGIRLIK_YUZDE"],
+        ], window._lastPortRows);
+      } else if (activeView === "viewLedger" && window._lastLedgerRows) {
+        downloadCsv(`islemler_${stamp}.csv`, [
+          ["tarih", "TARIH"], ["araci_kurum", "ARACI_KURUM"], ["hisse", "HISSE"], ["islem_tipi", "ISLEM_TIPI"],
+          ["lot", "LOT"], ["fiyat", "FIYAT"], ["toplam_deger", "TOPLAM_DEGER_TL"], ["dolar_tl", "DOLAR_TL"], ["gr_altin_tl", "GR_ALTIN_TL"],
+        ], window._lastLedgerRows);
+      } else {
+        alert("Dışa aktarma Portföy ve İşlemler sekmelerinde kullanılabilir.");
+      }
+    });
+
+    function updateHealthBadge() {
+      const b = document.getElementById("btnHealth");
+      if (!b) return;
+      const k = allKontrol;
+      if (!k) { b.textContent = "🩺"; b.classList.remove("missing"); b.classList.add("ok"); return; }
+      const sorun = (k.farkli || 0) + (k.negatif || 0) + (k.maliyet_farkli || 0) + (allUyarilar.length || 0);
+      b.textContent = sorun ? `⚠ ${sorun}` : "✔ 🩺";
+      b.classList.toggle("missing", sorun > 0);
+      b.classList.toggle("ok", sorun === 0);
+    }
+
+    function renderHealth() {
+      const k = allKontrol, B = window._lastBreakdown;
+      const sg = (v) => v === null || v === undefined ? "-" : `${v >= 0 ? "+" : ""}${fmtTL(v)} ₺`;
+      const cl = (v) => v === null || v === undefined ? "neu" : (v >= 0 ? "pos" : "neg");
+      let h = "";
+
+      if (B) {
+        const kz = B.kz === null ? 0 : B.kz;
+        const toplam = kz + B.realize + B.temGelir;
+        h += `<div><div class="h-title">Getiri dökümü (Portföy sekmesindeki filtreye göre)</div>
+          <div class="mini-scroll"><table><tbody>
+            <tr><td>Gerçekleşmemiş K/Z (fiyat farkı)</td><td class="num ${cl(B.kz)}">${sg(B.kz)}</td></tr>
+            <tr><td>Realize K/Z (satışlar)</td><td class="num ${cl(B.realize)}">${sg(B.realize)}</td></tr>
+            <tr><td>Temettü geliri (maliyetten düşülmeyen kısım)</td><td class="num div-col">${sg(B.temGelir)}</td></tr>
+            <tr><td><b>Toplam getiri</b></td><td class="num ${cl(toplam)}"><b>${sg(toplam)}</b></td></tr>
+          </tbody></table></div>
+          <div class="sub-eq" style="margin-top:5px;">Açık pozisyonlarda maliyetten düşülen temettü (${fmtTL(B.temDusen)} ₺) K/Z rakamına zaten yansıdığı için ayrıca eklenmedi.${B.fiyatsiz.length ? ` Fiyatı alınamayan: ${esc(B.fiyatsiz.join(", "))}.` : ""}</div></div>`;
+      } else {
+        h += `<div class="hint">Getiri dökümü için önce Portföy sekmesi yüklenmeli.</div>`;
+      }
+
+      if (k) {
+        const chip = (txt, cls) => `<span class="chip ${cls}">${txt}</span>`;
+        h += `<div><div class="h-title">Mutabakat${resmiTarih ? ` (resmi bakiye: ${esc(fmtDate(resmiTarih))})` : ""}</div><div class="chips">
+          ${chip(`Lot tutan: ${k.tutan || 0}`, "ok")}
+          ${chip(`Lot farklı: ${k.farkli || 0}`, k.farkli ? "bad" : "ok")}
+          ${chip(`Negatif: ${k.negatif || 0}`, k.negatif ? "bad" : "ok")}
+          ${chip(`Bekleyen: ${k.bekleyen || 0}`, "warn")}
+          ${chip(`Maliyet tutan: ${k.maliyet_tutan || 0}`, "ok")}
+          ${chip(`Maliyet farklı: ${k.maliyet_farkli || 0}`, k.maliyet_farkli ? "bad" : "ok")}
+          ${chip(`Maliyet bekleyen: ${k.maliyet_bekleyen || 0}`, "warn")}
+          ${chip(`Bölünme uyarısı: ${allUyarilar.length}`, allUyarilar.length ? "warn" : "ok")}
+        </div></div>`;
+
+        const sorunlu = allMutabakat.filter(m => m.durum === "NEGATIF" || m.durum === "FARK_VAR" || m.maliyet_durum === "FARK_VAR");
+        if (!sorunlu.length) {
+          h += `<div class="hint">✔ Farklı veya negatif pozisyon yok.</div>`;
+        } else {
+          h += `<div><div class="h-title">Kontrol gerektiren pozisyonlar</div><div class="mini-scroll"><table>
+            <thead><tr><th>KURUM</th><th>HİSSE</th><th class="num">LOT</th><th class="num">RESMİ LOT</th><th class="num">FARK</th>
+            <th class="num">ORT. MALİYET</th><th class="num">RESMİ MALİYET</th><th class="num">FARK %</th><th>DURUM</th></tr></thead><tbody>
+            ${sorunlu.map(m => `<tr>
+              <td>${esc(m.araci_kurum)}</td><td class="hisse-kod">${esc(m.hisse)}</td>
+              <td class="num">${nz(m.duzeltilmis_net_lot, 2)}</td><td class="num">${nz(m.resmi_bakiye, 2)}</td>
+              <td class="num ${m.fark ? "neg" : ""}">${nz(m.fark, 2)}</td>
+              <td class="num">${nz(m.ort_maliyet, 4)}</td><td class="num">${nz(m.resmi_ort_maliyet, 4)}</td>
+              <td class="num">${m.maliyet_fark_yuzde === null || m.maliyet_fark_yuzde === undefined ? "-" : fmtPct(m.maliyet_fark_yuzde)}</td>
+              <td>${esc(m.durum)}${m.maliyet_durum === "FARK_VAR" ? " / MALİYET" : ""}</td></tr>`).join("")}
+            </tbody></table></div></div>`;
+        }
+      }
+
+      if (allSplits.length) {
+        h += `<div><div class="h-title">Bölünmeler (${allSplits.length})</div><div class="mini-scroll"><table>
+          <thead><tr><th>HİSSE</th><th>TARİH</th><th class="num">ORAN</th><th>KAYNAK</th></tr></thead><tbody>
+          ${allSplits.map(s => `<tr><td class="hisse-kod">${esc(s.hisse)}</td><td>${esc(fmtDate(s.tarih))}</td>
+            <td class="num">×${esc(s.oran)} (%${esc(s.yuzde)})</td><td>${esc(s.kaynak)}</td></tr>`).join("")}
+          </tbody></table></div></div>`;
+      }
+
+      if (allUyarilar.length) {
+        h += `<div><div class="h-title">Bölünme kaynak uyarıları</div>
+          <div class="hint">${allUyarilar.map(u => esc(u)).join("<br>")}</div></div>`;
+      }
+      document.getElementById("healthBody").innerHTML = h;
+    }
+
+    document.getElementById("btnHealth").addEventListener("click", () => {
+      renderHealth();
+      document.getElementById("healthModal").classList.add("open");
+    });
+    document.getElementById("btnCloseHealth").addEventListener("click", () => document.getElementById("healthModal").classList.remove("open"));
+    document.getElementById("healthModal").addEventListener("click", (e) => { if (e.target.id === "healthModal") e.target.classList.remove("open"); });
+
+    initTvMode();
+    loadData();
+  </script>
+</body>
+</html>
