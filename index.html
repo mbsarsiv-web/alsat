@@ -482,6 +482,7 @@
     const KOD_ESLEME = { ENRYA: "ENERY" };
     const AY_ADLARI = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
     const TIP_SIRA = ["ALIŞ", "SATIŞ", "HALKA ARZ", "FON ALIŞ", "FON SATIŞ", "TEMETTÜ"];
+    const AUTO_REFRESH_MS = 5 * 60 * 1000;
 
     let allData = [];
     let allSplits = [];
@@ -498,6 +499,9 @@
     let sSortCol = "donem";
     let sSortDir = -1;
     let pendingAction = null;
+    let lastDataStamp = "";
+    let lastCheckTs = Date.now();
+    let isSilentRefreshing = false;
 
     const fmtTL = (n, d = 2) => Number(n).toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
     const fmtPct = (n) => {
@@ -740,7 +744,20 @@
       if (values.includes(prev)) el.value = prev;
     }
 
+    function makeDataStamp(json) {
+      if (!json) return "";
+      return JSON.stringify([
+        json.son_guncelleme,
+        json.toplam_islem,
+        json.temettu_sayisi,
+        json.guncel_dolar,
+        json.guncel_gr_altin,
+        json.guncel_fiyatlar || {},
+      ]);
+    }
+
     function applyData(json) {
+      lastDataStamp = makeDataStamp(json);
       allData = json.islemler || [];
       allSplits = json.bolunmeler || [];
       allMutabakat = json.mutabakat || [];
@@ -1403,15 +1420,23 @@
         </tr>`;
     }
 
-    async function loadData() {
-      try {
-        if (getToken()) {
+    async function fetchFreshData() {
+      if (getToken()) {
+        try {
           const latest = await fetchLatestJsonFromApi();
-          if (latest && latest.data) { applyData(latest.data); return; }
-        }
-        const res = await fetch(`./veriler.json?v=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) throw new Error("veriler.json bulunamadı");
-        applyData(await res.json());
+          if (latest && latest.data) return latest.data;
+        } catch (_) {}
+      }
+      const res = await fetch(`./veriler.json?v=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) throw new Error("veriler.json bulunamadı");
+      return await res.json();
+    }
+
+    async function loadData() {
+      lastCheckTs = Date.now();
+      try {
+        const data = await fetchFreshData();
+        applyData(data);
       } catch (err) {
         document.getElementById("metaInfo").textContent = "Veri bekleniyor";
         const msg = `<tr><td colspan="10" class="status">veriler.json okunamadı. Birkaç saniye sonra sayfayı yenileyin.</td></tr>`;
@@ -1420,6 +1445,39 @@
         document.getElementById("statsTbody").innerHTML = msg;
       }
     }
+
+    async function silentRefresh() {
+      if (isSilentRefreshing || document.hidden) return;
+      if (document.querySelector(".modal-backdrop.open")) return;
+      if (document.getElementById("btnUploadFile").disabled) return;
+      isSilentRefreshing = true;
+      lastCheckTs = Date.now();
+      try {
+        const fresh = await fetchFreshData();
+        const stamp = makeDataStamp(fresh);
+        if (fresh && stamp && stamp !== lastDataStamp) {
+          const activeWrap = document.querySelector(".view-section.active .table-wrap");
+          const prevScrollTop = activeWrap ? activeWrap.scrollTop : 0;
+          const prevWinY = window.scrollY;
+          applyData(fresh);
+          if (activeWrap) activeWrap.scrollTop = prevScrollTop;
+          if (document.body.classList.contains("tv-mode") || window.innerWidth <= 768) {
+            window.scrollTo(0, prevWinY);
+          }
+        }
+      } catch (_) {
+        // Geçici ağ hatalarında mevcut ekran korunur
+      } finally {
+        isSilentRefreshing = false;
+      }
+    }
+
+    setInterval(silentRefresh, AUTO_REFRESH_MS);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && Date.now() - lastCheckTs >= AUTO_REFRESH_MS) {
+        silentRefresh();
+      }
+    });
 
     // ==========================================
     // TEKİL İŞLEM EKLE & GÜVENLİ SİL
