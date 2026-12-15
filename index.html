@@ -1608,9 +1608,21 @@
       if (s.includes(",") && s.includes(".")) {
         s = s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
       } else if (s.includes(",")) {
-        const parts = s.split(",");
-        if (parts.length >= 2 && parts[parts.length - 1].length === 3 && /^\d+$/.test(parts[parts.length - 1])) s = s.replace(/,/g, "");
-        else s = s.replace(",", ".");
+        s = s.split(",").length > 2 ? s.replace(/,/g, "") : s.replace(",", ".");
+      }
+      return parseFloat(s) || 0;
+    }
+
+    function parseTrNum(v) {
+      if (typeof v === "number") return isNaN(v) ? 0 : v;
+      let s = String(v || "").trim().replace(/[₺TL\s"]/g, "");
+      if (!s) return 0;
+      if (s.includes(",") && s.includes(".")) {
+        s = s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
+      } else if (s.includes(",")) {
+        s = s.split(",").length > 2 ? s.replace(/,/g, "") : s.replace(",", ".");
+      } else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) {
+        s = s.replace(/\./g, "");
       }
       return parseFloat(s) || 0;
     }
@@ -1660,7 +1672,7 @@
           const [, dd, mm, yyyy, kod, fiyatS, lotS, hisseRaw] = mHs;
           const isRuchanExt = /\.R\b/i.test(acik);
           const hisse = isRuchanExt ? `${cleanTicker(hisseRaw)}R` : cleanTicker(hisseRaw);
-          const fiyat = parseFlexNum(fiyatS), lot = parseFlexNum(lotS);
+          const fiyat = parseTrNum(fiyatS), lot = parseTrNum(lotS);
           const calc = Number((lot * fiyat).toFixed(2));
           const colVal = kod === "HA" ? r.borc : r.alacak;
           const tutar = (colVal > 0 && Math.abs(colVal - calc) / Math.max(calc, 1) < 0.05) ? colVal : calc;
@@ -1678,7 +1690,7 @@
 
         const mFon = acik.match(RE_FON);
         if (mFon && r.tarihIso) {
-          const fiyat = parseFlexNum(mFon[1]), lot = parseFlexNum(mFon[2]);
+          const fiyat = parseTrNum(mFon[1]), lot = parseTrNum(mFon[2]);
           const calc = Number((lot * fiyat).toFixed(2));
           const colVal = r.alacak > 0 ? r.alacak : r.borc;
           const tutar = (colVal > 0 && Math.abs(colVal - calc) / Math.max(calc, 1) < 0.05) ? colVal : calc;
@@ -1741,9 +1753,9 @@
 
           const isRuchanExt = /\.R\b/i.test(cleaned.split(/\s+/)[0]);
           const hisse = isRuchanExt ? `${cleanTicker(mData[1])}R` : cleanTicker(mData[1]);
-          const lot = parseFlexNum(mData[2]);
-          const fiyat = parseFlexNum(mData[3]);
-          const tutarRaw = parseFlexNum(mData[4]);
+          const lot = parseTrNum(mData[2]);
+          const fiyat = parseTrNum(mData[3]);
+          const tutarRaw = parseTrNum(mData[4]);
           if (lot <= 0 || fiyat <= 0) continue;
 
           const calc = Number((lot * fiyat).toFixed(2));
@@ -1789,8 +1801,8 @@
         if (!row) continue;
         const durum = cDurum >= 0 ? normTr(row[cDurum]) : "";
         if (durum && !durum.includes("GERCEKLES")) continue;
-        const lot = parseFlexNum(row[cGercAdet]);
-        const fiyat = parseFlexNum(row[cGercFiyat]);
+        const lot = parseTrNum(row[cGercAdet]);
+        const fiyat = parseTrNum(row[cGercFiyat]);
         const tarih = excelDateToIso(row[cTarih]);
         const hisse = cleanTicker(row[cKod]);
         if (!tarih || !hisse || lot <= 0 || fiyat <= 0) continue;
@@ -1839,7 +1851,7 @@
       for (let i = hdrIdx + 1; i < matrix.length; i++) {
         const row = matrix[i];
         if (!row || !row[cAcik]) continue;
-        rows.push({ tarihIso: excelDateToIso(row[cTarih]), acik: String(row[cAcik]).trim(), borc: parseFlexNum(row[cBorc]), alacak: parseFlexNum(row[cAlacak]) });
+        rows.push({ tarihIso: excelDateToIso(row[cTarih]), acik: String(row[cAcik]).trim(), borc: parseTrNum(row[cBorc]), alacak: parseTrNum(row[cAlacak]) });
       }
       return { rows: oyakRowsToTx(rows, false, kurumLabel), appendPath: null };
     }
@@ -1915,7 +1927,7 @@
           const hesapS = cHesap.join(" ").trim(), tarihS = cTarih.join(" ").trim(), acikS = cAcik.join(" ").trim();
           const borcS = cBorc.join(" ").trim(), alacakS = cAlacak.join(" ").trim();
           if (/^\d{2}[./]\d{2}[./]\d{4}$/.test(tarihS) || (hesapS && (borcS || alacakS))) {
-            tableRows.push({ tarihIso: excelDateToIso(tarihS), acik: acikS, borc: Math.abs(parseFlexNum(borcS)), alacak: Math.abs(parseFlexNum(alacakS)) });
+            tableRows.push({ tarihIso: excelDateToIso(tarihS), acik: acikS, borc: Math.abs(parseTrNum(borcS)), alacak: Math.abs(parseTrNum(alacakS)) });
           } else if (acikS && tableRows.length > 0) {
             tableRows[tableRows.length - 1].acik = (tableRows[tableRows.length - 1].acik + " " + acikS).trim();
           }
@@ -2234,155 +2246,4 @@
           if (st.col === col) dir *= -1; else dir = defaultDirFor(col);
           setState(col, dir);
           const scope = th.closest("thead");
-          scope.querySelectorAll("th").forEach(x => { x.textContent = x.textContent.replace(/ [▲▼]$/, ""); });
-          th.textContent += dir === -1 ? " ▼" : " ▲";
-          render();
-        };
-        th.addEventListener("click", trigger);
-        th.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); trigger(); } });
-      });
-    }
-    bindSort("thead th[data-col]", "col", () => ({ col: sortCol, dir: sortDir }), (c, d) => { sortCol = c; sortDir = d; }, renderLedger, c => c === "tarih" ? -1 : 1);
-    bindSort("thead th[data-pcol]", "pcol", () => ({ col: pSortCol, dir: pSortDir }), (c, d) => { pSortCol = c; pSortDir = d; }, renderPortfolio, c => c === "hisse" ? 1 : -1);
-    bindSort("thead th[data-scol]", "scol", () => ({ col: sSortCol, dir: sSortDir }), (c, d) => { sSortCol = c; sSortDir = d; }, renderStats, c => c === "donem" ? -1 : -1);
-
-    function esc(s) {
-      return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    }
-    function jsId(s) { return String(s ?? "").replace(/[^A-Za-z0-9_.\-]/g, ""); }
-    const nz = (v, d = 2) => (v === null || v === undefined || !isFinite(v)) ? "-" : fmtTL(v, d);
-
-    document.getElementById("tbody").addEventListener("click", (e) => {
-      const b = e.target.closest("[data-del]");
-      if (!b) return;
-      try {
-        const a = JSON.parse(decodeURIComponent(b.dataset.del));
-        window.deleteSingleRow(a[0], a[1], a[2], a[3], a[4], a[5]);
-      } catch (_) {}
-    });
-
-    function downloadCsv(filename, cols, rows) {
-      const cell = (v) => {
-        if (v === null || v === undefined) return "";
-        let s = typeof v === "number" ? String(v).replace(".", ",") : String(v);
-        if (/[;"\n]/.test(s)) s = `"${s.replace(/"/g, '""')}"`;
-        return s;
-      };
-      const lines = [cols.map(c => c[1]).join(";")];
-      for (const r of rows) lines.push(cols.map(c => cell(r[c[0]])).join(";"));
-      const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-    }
-    document.getElementById("btnExport").addEventListener("click", () => {
-      const stamp = new Date().toISOString().slice(0, 10);
-      if (activeView === "viewPortfolio" && window._lastPortRows) {
-        downloadCsv(`portfoy_${stamp}.csv`, [
-          ["hisse", "HISSE"], ["lot", "LOT"], ["ort_maliyet_tl", "ORT_MALIYET_TL"], ["ort_ham_maliyet_tl", "HAM_ORT_MALIYET_TL"], ["maliyet_tl", "TOPLAM_MALIYET_TL"],
-          ["guncel_fiyat", "GUNCEL_FIYAT"], ["guncel_deger_tl", "GUNCEL_DEGER_TL"], ["kz_tl", "KAR_ZARAR_TL"],
-          ["kz_pct", "KAR_ZARAR_YUZDE"], ["kz_usd_pct", "DOLAR_GETIRI_YUZDE"], ["kz_gr_pct", "ALTIN_GETIRI_YUZDE"], ["agirlik", "AGIRLIK_YUZDE"],
-        ], window._lastPortRows);
-      } else if (activeView === "viewLedger" && window._lastLedgerRows) {
-        downloadCsv(`islemler_${stamp}.csv`, [
-          ["tarih", "TARIH"], ["araci_kurum", "ARACI_KURUM"], ["hisse", "HISSE"], ["islem_tipi", "ISLEM_TIPI"],
-          ["lot", "LOT"], ["fiyat", "FIYAT"], ["toplam_deger", "TOPLAM_DEGER_TL"], ["dolar_tl", "DOLAR_TL"], ["gr_altin_tl", "GR_ALTIN_TL"],
-        ], window._lastLedgerRows);
-      } else {
-        alert("Dışa aktarma Portföy ve İşlemler sekmelerinde kullanılabilir.");
-      }
-    });
-
-    function updateHealthBadge() {
-      const b = document.getElementById("btnHealth");
-      if (!b) return;
-      const k = allKontrol;
-      if (!k) { b.textContent = "🩺"; b.classList.remove("missing"); b.classList.add("ok"); return; }
-      const sorun = (k.farkli || 0) + (k.negatif || 0) + (k.maliyet_farkli || 0) + (allUyarilar.length || 0);
-      b.textContent = sorun ? `⚠ ${sorun}` : "✔ 🩺";
-      b.classList.toggle("missing", sorun > 0);
-      b.classList.toggle("ok", sorun === 0);
-    }
-
-    function renderHealth() {
-      const k = allKontrol, B = window._lastBreakdown;
-      const sg = (v) => v === null || v === undefined ? "-" : `${v >= 0 ? "+" : ""}${fmtTL(v)} ₺`;
-      const cl = (v) => v === null || v === undefined ? "neu" : (v >= 0 ? "pos" : "neg");
-      let h = "";
-
-      if (B) {
-        const kz = B.kz === null ? 0 : B.kz;
-        const toplam = kz + B.realize + B.temGelir;
-        h += `<div><div class="h-title">Getiri dökümü (Portföy sekmesindeki filtreye göre)</div>
-          <div class="mini-scroll"><table><tbody>
-            <tr><td>Gerçekleşmemiş K/Z (fiyat farkı)</td><td class="num ${cl(B.kz)}">${sg(B.kz)}</td></tr>
-            <tr><td>Realize K/Z (satışlar)</td><td class="num ${cl(B.realize)}">${sg(B.realize)}</td></tr>
-            <tr><td>Temettü geliri (maliyetten düşülmeyen kısım)</td><td class="num div-col">${sg(B.temGelir)}</td></tr>
-            <tr><td><b>Toplam getiri</b></td><td class="num ${cl(toplam)}"><b>${sg(toplam)}</b></td></tr>
-          </tbody></table></div>
-          <div class="sub-eq" style="margin-top:5px;">Açık pozisyonlarda maliyetten düşülen temettü (${fmtTL(B.temDusen)} ₺) K/Z rakamına zaten yansıdığı için ayrıca eklenmedi.${B.fiyatsiz.length ? ` Fiyatı alınamayan: ${esc(B.fiyatsiz.join(", "))}.` : ""}</div></div>`;
-      } else {
-        h += `<div class="hint">Getiri dökümü için önce Portföy sekmesi yüklenmeli.</div>`;
-      }
-
-      if (k) {
-        const chip = (txt, cls) => `<span class="chip ${cls}">${txt}</span>`;
-        h += `<div><div class="h-title">Mutabakat${resmiTarih ? ` (resmi bakiye: ${esc(fmtDate(resmiTarih))})` : ""}</div><div class="chips">
-          ${chip(`Lot tutan: ${k.tutan || 0}`, "ok")}
-          ${chip(`Lot farklı: ${k.farkli || 0}`, k.farkli ? "bad" : "ok")}
-          ${chip(`Negatif: ${k.negatif || 0}`, k.negatif ? "bad" : "ok")}
-          ${chip(`Bekleyen: ${k.bekleyen || 0}`, "warn")}
-          ${chip(`Maliyet tutan: ${k.maliyet_tutan || 0}`, "ok")}
-          ${chip(`Maliyet farklı: ${k.maliyet_farkli || 0}`, k.maliyet_farkli ? "bad" : "ok")}
-          ${chip(`Maliyet bekleyen: ${k.maliyet_bekleyen || 0}`, "warn")}
-          ${chip(`Bölünme uyarısı: ${allUyarilar.length}`, allUyarilar.length ? "warn" : "ok")}
-        </div></div>`;
-
-        const sorunlu = allMutabakat.filter(m => m.durum === "NEGATIF" || m.durum === "FARK_VAR" || m.maliyet_durum === "FARK_VAR");
-        if (!sorunlu.length) {
-          h += `<div class="hint">✔ Farklı veya negatif pozisyon yok.</div>`;
-        } else {
-          h += `<div><div class="h-title">Kontrol gerektiren pozisyonlar</div><div class="mini-scroll"><table>
-            <thead><tr><th>KURUM</th><th>HİSSE</th><th class="num">LOT</th><th class="num">RESMİ LOT</th><th class="num">FARK</th>
-            <th class="num">ORT. MALİYET</th><th class="num">RESMİ MALİYET</th><th class="num">FARK %</th><th>DURUM</th></tr></thead><tbody>
-            ${sorunlu.map(m => `<tr>
-              <td>${esc(m.araci_kurum)}</td><td class="hisse-kod">${esc(m.hisse)}</td>
-              <td class="num">${nz(m.duzeltilmis_net_lot, 2)}</td><td class="num">${nz(m.resmi_bakiye, 2)}</td>
-              <td class="num ${m.fark ? "neg" : ""}">${nz(m.fark, 2)}</td>
-              <td class="num">${nz(m.ort_maliyet, 4)}</td><td class="num">${nz(m.resmi_ort_maliyet, 4)}</td>
-              <td class="num">${m.maliyet_fark_yuzde === null || m.maliyet_fark_yuzde === undefined ? "-" : fmtPct(m.maliyet_fark_yuzde)}</td>
-              <td>${esc(m.durum)}${m.maliyet_durum === "FARK_VAR" ? " / MALİYET" : ""}</td></tr>`).join("")}
-            </tbody></table></div></div>`;
-        }
-      }
-
-      if (allSplits.length) {
-        h += `<div><div class="h-title">Bölünmeler (${allSplits.length})</div><div class="mini-scroll"><table>
-          <thead><tr><th>HİSSE</th><th>TARİH</th><th class="num">ORAN</th><th>KAYNAK</th></tr></thead><tbody>
-          ${allSplits.map(s => `<tr><td class="hisse-kod">${esc(s.hisse)}</td><td>${esc(fmtDate(s.tarih))}</td>
-            <td class="num">×${esc(s.oran)} (%${esc(s.yuzde)})</td><td>${esc(s.kaynak)}</td></tr>`).join("")}
-          </tbody></table></div></div>`;
-      }
-
-      if (allUyarilar.length) {
-        h += `<div><div class="h-title">Bölünme kaynak uyarıları</div>
-          <div class="hint">${allUyarilar.map(u => esc(u)).join("<br>")}</div></div>`;
-      }
-      document.getElementById("healthBody").innerHTML = h;
-    }
-
-    document.getElementById("btnHealth").addEventListener("click", () => {
-      renderHealth();
-      document.getElementById("healthModal").classList.add("open");
-    });
-    document.getElementById("btnCloseHealth").addEventListener("click", () => document.getElementById("healthModal").classList.remove("open"));
-    document.getElementById("healthModal").addEventListener("click", (e) => { if (e.target.id === "healthModal") e.target.classList.remove("open"); });
-
-    initTvMode();
-    loadData();
-  </script>
-</body>
-</html>
+          scope.query
