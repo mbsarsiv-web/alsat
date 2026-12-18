@@ -44,6 +44,8 @@ RESMI_BOLUNMELER_VARSAYILAN = [
     {"hisse": "INDES", "tarih": "2023-11-30", "oran": 3.3482105263, "kaynak": "Resmi Ekstre"},
     {"hisse": "AKSA", "tarih": "2024-07-24", "oran": 12.0, "kaynak": "Resmi Ekstre"},
     {"hisse": "FROTO", "tarih": "2025-05-07", "oran": 10.0, "kaynak": "Resmi Ekstre"},
+    {"hisse": "ULUFA", "tarih": "2026-06-15", "oran": 2.0, "kaynak": "Resmi Ekstre"},
+    {"hisse": "LIDFA", "tarih": "2026-09-17", "oran": 1.51537415, "kaynak": "Resmi Ekstre"},
 ]
 
 RESMI_BAKIYE_TARIHI = "2026-12-02"
@@ -930,12 +932,19 @@ def main():
     for (kurum, hisse), g in df_k.groupby(["araci_kurum", "hisse"]):
         is_fon = g["islem_tipi"].str.contains("FON").any()
         ruchan = is_ruchan(hisse, all_ticker_set)
+        if ruchan:
+            continue
+
+        g_resmi_lot = g[g["tarih"] <= RESMI_BAKIYE_TARIHI]
+        g_resmi_mal = g[g["tarih"] <= RESMI_ORT_MALIYET_TARIHI]
+
         ham_net = round(float(g["HAM_NET"].sum()), 4)
         adj_net = round(float(g["ADJ_NET"].sum()), 4)
+        adj_net_resmi = round(float(g_resmi_lot["ADJ_NET"].sum()), 4)
         resmi = resmi_map.get((kurum, hisse), None)
         resmi_mal = resmi_maliyet_map.get((kurum, hisse), None)
 
-        if not is_fon and not ruchan and adj_net > 0.01:
+        if not is_fon and adj_net > 0.01:
             aktif_hisseler.add(hisse)
 
         if abs(adj_net) < 0.005 and resmi is None:
@@ -946,9 +955,9 @@ def main():
             durum = "NEGATIF"
             negatif += 1
             if resmi is not None:
-                fark = round(adj_net - resmi, 4)
+                fark = round(adj_net_resmi - resmi, 4)
         elif resmi is not None:
-            fark = round(adj_net - resmi, 4)
+            fark = round(adj_net_resmi - resmi, 4)
             if abs(fark) <= 0.02:
                 durum = "TUTUYOR"
                 tutan += 1
@@ -965,12 +974,14 @@ def main():
         mal_durum = None
         temettu_dusen = 0.0
         temettu_gelir = 0.0
-        if (not is_fon) and (not ruchan) and adj_net > 0.01:
+        if (not is_fon) and adj_net > 0.01:
             lot_son, mal_toplam, temettu_dusen, temettu_gelir = hesapla_pozisyon_maliyeti(g.to_dict("records"))
             if lot_son > 0.005:
                 ort_maliyet = mal_toplam / lot_son
                 if resmi_mal is not None and resmi_mal > 0:
-                    mal_fark = ort_maliyet - resmi_mal
+                    lot_resmi_m, mal_toplam_resmi, _, _ = hesapla_pozisyon_maliyeti(g_resmi_mal.to_dict("records"))
+                    ort_maliyet_resmi = (mal_toplam_resmi / lot_resmi_m) if lot_resmi_m > 0.005 else ort_maliyet
+                    mal_fark = ort_maliyet_resmi - resmi_mal
                     mal_yuzde = mal_fark / resmi_mal * 100.0
                     if abs(mal_yuzde) <= MALIYET_TOLERANS_YUZDE:
                         mal_durum = "TUTUYOR"
@@ -985,7 +996,7 @@ def main():
         mutabakat.append({
             "araci_kurum": kurum,
             "hisse": hisse,
-            "tur": "FON" if is_fon else ("RÜÇHAN" if ruchan else "HİSSE"),
+            "tur": "FON" if is_fon else "HİSSE",
             "ham_net_lot": clean_num(ham_net, 3),
             "duzeltilmis_net_lot": clean_num(adj_net, 3),
             "resmi_bakiye": clean_num(resmi, 3) if resmi is not None else None,
