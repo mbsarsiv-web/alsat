@@ -247,7 +247,7 @@
 
   <div class="drop-overlay" id="dropOverlay">
     <h2>📂 Dosyayı Buraya Bırak</h2>
-    <p>Oyak (.pdf / .xls / .xlsx), İş Bankası (.pdf / Fon Hareketleri .pdf / Emir Tarihçesi .xlsx) veya .csv — otomatik temizlenip yüklenecek</p>
+    <p>Oyak (.pdf / Hisse Hareketleri .pdf / .xls / .xlsx), İş Bankası (.pdf / Fon Hareketleri .pdf / Emir Tarihçesi .xlsx) veya .csv — otomatik temizlenip yüklenecek</p>
   </div>
 
   <div class="app">
@@ -1586,7 +1586,7 @@
     };
 
     // ==========================================
-    // DOSYA AYRIŞTIRICILAR (OYAK XLS/PDF, İŞBANK PDF + FON HAREKETLERİ PDF + EMİR TARİHÇESİ XLSX, CSV)
+    // DOSYA AYRIŞTIRICILAR (OYAK XLS/PDF/HİSSE HAREKETLERİ PDF, İŞBANK PDF + FON HAREKETLERİ PDF + EMİR TARİHÇESİ XLSX, CSV)
     // ==========================================
     function excelDateToIso(v) {
       if (v instanceof Date && !isNaN(v)) {
@@ -1633,13 +1633,17 @@
     }
 
     function normTr(s) {
-      return String(s || "").trim().toLocaleUpperCase("tr-TR")
+      return String(s || "").trim()
+        .replace(/ı/g, "I").replace(/i/g, "I")
+        .toLocaleUpperCase("tr-TR")
         .replace(/İ/g, "I").replace(/Ş/g, "S").replace(/Ğ/g, "G").replace(/Ü/g, "U").replace(/Ö/g, "O").replace(/Ç/g, "C");
     }
 
     function extractOyakAccountNo(text) {
       const s = String(text || "");
-      let m = s.match(/\b(\d{6})-100\b/);
+      let m = s.match(/\b(\d{6})\s*-\s*100\b/);
+      if (m) return m[1];
+      m = s.match(/\b(\d{6})\s*-\s*\d{3}\s*-\s*\d{2}\.\d{2}\.\d{4}/);
       if (m) return m[1];
       m = s.match(/(?:Hesap|Müşteri)\s*No\s*[:\s|]*(\d{6})(?:-\d+)?/i);
       if (m) return m[1];
@@ -1738,16 +1742,16 @@
         for (const b of buckets) {
           b.items.sort((a, c) => a.x - c.x);
           const line = b.items.map(i => i.str).join(" ").replace(/\s+/g, " ").trim();
-          if (!/(?:ALI[ŞS]|SATI[ŞS])\s+EMR[İI]/i.test(line)) continue;
+          if (!/(?:AL[Iİıi][ŞşSs]|SAT[Iİıi][ŞşSs])\s+EMR[İIiı]/i.test(line)) continue;
           if (/\/Repo\b/i.test(line)) continue;
 
           const mDate = line.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})\s+(.+)$/);
           if (!mDate) continue;
           const tarihIso = `${mDate[3]}-${mDate[2].padStart(2, "0")}-${mDate[1].padStart(2, "0")}`;
           const rest = mDate[4];
-          const tip = /SATI[ŞS]\s+EMR[İI]/i.test(rest) ? "SATIŞ" : "ALIŞ";
+          const tip = /SAT[Iİıi][ŞşSs]\s+EMR[İIiı]/i.test(rest) ? "SATIŞ" : "ALIŞ";
 
-          const cleaned = rest.replace(/(?:ALI[ŞS]|SATI[ŞS])\s+EMR[İI]/i, " ").replace(/\s+/g, " ").trim();
+          const cleaned = rest.replace(/(?:AL[Iİıi][ŞşSs]|SAT[Iİıi][ŞşSs])\s+EMR[İIiı]/i, " ").replace(/\s+/g, " ").trim();
           const mData = cleaned.match(/^([A-Z][A-Z0-9]{1,8})(?:\.(?:E|HE|R))?\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)/i);
           if (!mData) continue;
 
@@ -1771,6 +1775,92 @@
             TOPLAM_DEGER: Number(tutar.toFixed(2)),
           });
         }
+      }
+      return tx;
+    }
+
+    function parseOyakHisseHareketPdf(fullText, pages, kurumLabel = "Oyak Yatırım") {
+      const tx = [];
+      const reRow = /^(\d{1,2}[./]\d{1,2}[./]\d{4})\s+([A-Z][A-Z0-9]{1,8})(?:\.(E|HE|R))?\s+(AL[Iİıi][ŞşSs]|SAT[Iİıi][ŞşSs]|AL[Iİıi]M|SAT[Iİıi]M|A|S)\s+(?:TL|₺)?\s*([\d.,]+)\s*(?:TL|₺)?\s+(?:TL|₺)?\s*([\d.,]+)\s*(?:TL|₺)?\s+(?:TL|₺)?\s*([\d.,]+)\s*(?:TL|₺)?/i;
+
+      for (const pageItems of pages || []) {
+        const buckets = [];
+        for (const it of pageItems) {
+          let b = buckets.find(bk => Math.abs(bk.y - it.y) <= 4.5);
+          if (!b) { b = { y: it.y, items: [] }; buckets.push(b); }
+          b.items.push(it);
+        }
+        buckets.sort((a, b) => b.y - a.y);
+
+        let adetBeforePrice = false;
+        for (const b of buckets) {
+          b.items.sort((a, c) => a.x - c.x);
+          const normLine = normTr(b.items.map(i => i.str).join(" "));
+          if (normLine.includes("TARIH") && normLine.includes("HISSE") && normLine.includes("ADET")) {
+            const itAdet = b.items.find(i => normTr(i.str).includes("ADET"));
+            const itPrice = b.items.find(i => /PRICE|FIYAT/.test(normTr(i.str)));
+            if (itAdet && itPrice) adetBeforePrice = itAdet.x < itPrice.x;
+          }
+
+          const line = b.items.map(i => i.str).join(" ").replace(/\s+/g, " ").trim();
+          const m = line.match(reRow);
+          if (!m) continue;
+
+          const tarihIso = excelDateToIso(m[1]);
+          if (!tarihIso) continue;
+          const ext = (m[3] || "").toUpperCase();
+          const hisse = ext === "R" ? `${cleanTicker(m[2])}R` : cleanTicker(m[2]);
+          const tipNorm = normTr(m[4]);
+          const tip = tipNorm.startsWith("SAT") || tipNorm === "S" ? "SATIŞ" : "ALIŞ";
+
+          const n1 = parseTrNum(m[5]);
+          const n2 = parseTrNum(m[6]);
+          const hacim = parseTrNum(m[7]);
+          const fiyat = adetBeforePrice ? n2 : n1;
+          const lot = adetBeforePrice ? n1 : n2;
+          if (lot <= 0 || fiyat <= 0) continue;
+
+          const calc = Number((lot * fiyat).toFixed(2));
+          const tutar = (hacim > 0 && Math.abs(hacim - calc) / Math.max(calc, 1) < 0.05) ? hacim : calc;
+
+          tx.push({
+            TARIH: tarihIso,
+            ARACI_KURUM: kurumLabel,
+            HISSE: hisse,
+            ISLEM_TIPI: tip,
+            LOT_SAYISI: numLot(lot),
+            FIYAT: Number(fiyat.toFixed(4)),
+            TOPLAM_DEGER: Number(tutar.toFixed(2)),
+          });
+        }
+      }
+
+      if (tx.length) return tx;
+
+      const flat = String(fullText || "").replace(/\s+/g, " ");
+      const reGlobal = /(\d{1,2}[./]\d{1,2}[./]\d{4})\s+([A-Z][A-Z0-9]{1,8})(?:\.(E|HE|R))?\s+(AL[Iİıi][ŞşSs]|SAT[Iİıi][ŞşSs]|AL[Iİıi]M|SAT[Iİıi]M)\s+(?:TL|₺)?\s*([\d.,]+)\s*(?:TL|₺)?\s+(?:TL|₺)?\s*([\d.,]+)\s*(?:TL|₺)?\s+(?:TL|₺)?\s*([\d.,]+)\s*(?:TL|₺)?/gi;
+      let gm;
+      while ((gm = reGlobal.exec(flat)) !== null) {
+        const tarihIso = excelDateToIso(gm[1]);
+        if (!tarihIso) continue;
+        const ext = (gm[3] || "").toUpperCase();
+        const hisse = ext === "R" ? `${cleanTicker(gm[2])}R` : cleanTicker(gm[2]);
+        const tip = normTr(gm[4]).startsWith("SAT") ? "SATIŞ" : "ALIŞ";
+        const fiyat = parseTrNum(gm[5]);
+        const lot = parseTrNum(gm[6]);
+        const hacim = parseTrNum(gm[7]);
+        if (lot <= 0 || fiyat <= 0) continue;
+        const calc = Number((lot * fiyat).toFixed(2));
+        const tutar = (hacim > 0 && Math.abs(hacim - calc) / Math.max(calc, 1) < 0.05) ? hacim : calc;
+        tx.push({
+          TARIH: tarihIso,
+          ARACI_KURUM: kurumLabel,
+          HISSE: hisse,
+          ISLEM_TIPI: tip,
+          LOT_SAYISI: numLot(lot),
+          FIYAT: Number(fiyat.toFixed(4)),
+          TOPLAM_DEGER: Number(tutar.toFixed(2)),
+        });
       }
       return tx;
     }
@@ -2094,19 +2184,23 @@
     async function parsePdfAuto(arrayBuffer) {
       const { fullText, pages } = await extractPdfContent(arrayBuffer);
       const upper = fullText.toUpperCase();
-      const normAll = normTr(fullText);
+      const normAll = normTr(fullText).replace(/\s+/g, " ");
       const oyakAcc = extractOyakAccountNo(fullText);
       const oyakLabel = oyakAcc ? `Oyak (${oyakAcc})` : "Oyak Yatırım";
+      const isOyak = upper.includes("OYAK YATIRIM") || normAll.includes("OYAK YATIRIM") || /Ref\s*=\s*\S+\s+(HA|HS)\b/.test(fullText) || Boolean(oyakAcc);
+      const isIsbank = upper.includes("TÜRKİYE İŞ BANKASI") || upper.includes("İŞCEP") || /\d{2}\/\d{2}\/\d{4}-\d{2}:\d{2}:\d{2}/.test(fullText);
 
       if (normAll.includes("YATIRIM FONU HAREKETLER") ||
           (/YATIRIM\s+FONU\s+(?:AL|SAT)/i.test(normAll) && normAll.includes("FON ADI"))) {
         return { rows: parseIsbankFonHareketPdf(fullText, pages), appendPath: "veriler/isbank_fonlar.csv" };
       }
+      if (!isIsbank && (normAll.includes("HISSE HAREKETLER") ||
+          (/\bHISSE\b/.test(normAll) && /\bADET\b/.test(normAll) && /\bHACIM\b/.test(normAll) && /\bKURTAJ\b/.test(normAll)))) {
+        return { rows: parseOyakHisseHareketPdf(fullText, pages, oyakLabel), appendPath: "veriler/oyak_hareketler.csv" };
+      }
       if (upper.includes("İŞLEM SONUÇ FORMU") || upper.includes("ISLEM SONUC FORMU")) {
         return { rows: parseOyakIslemSonucFormu(pages, oyakLabel), appendPath: null };
       }
-      const isOyak = upper.includes("OYAK YATIRIM") || /Ref\s*=\s*\S+\s+(HA|HS)\b/.test(fullText);
-      const isIsbank = upper.includes("TÜRKİYE İŞ BANKASI") || upper.includes("İŞCEP") || /\d{2}\/\d{2}\/\d{4}-\d{2}:\d{2}:\d{2}/.test(fullText);
       if (isOyak && !isIsbank) return { rows: parseOyakPdfPages(pages, oyakLabel), appendPath: null };
       if (isIsbank && !isOyak) return { rows: parseIsbankPdfText(fullText), appendPath: null };
       const oyakRows = parseOyakPdfPages(pages, oyakLabel);
@@ -2152,6 +2246,15 @@
         let totalAdded = 0, totalSkipped = 0, totalTemettu = 0;
         const hatalar = [];
 
+        const keyOf = (t, k, h, tip, lot, fiyat, toplam) =>
+          [t, k, h, tip, Number(lot).toFixed(4), Number(fiyat).toFixed(2), tip === "TEMETTÜ" ? Number(toplam).toFixed(2) : ""].join("|");
+
+        const mevcutSayi = new Map();
+        for (const r of allData) {
+          const k = keyOf(r.tarih, r.araci_kurum, r.hisse, r.islem_tipi, r.lot_ham ?? r.lot, r.fiyat_ham ?? r.fiyat, r.toplam_deger);
+          mevcutSayi.set(k, (mevcutSayi.get(k) || 0) + 1);
+        }
+
         for (const file of files) {
           try {
             const ext = file.name.split(".").pop().toLowerCase();
@@ -2174,12 +2277,15 @@
               continue;
             }
 
-            const keyOf = (t, k, h, tip, lot, fiyat, toplam) =>
-              [t, k, h, tip, Number(lot).toFixed(4), Number(fiyat).toFixed(2), tip === "TEMETTÜ" ? Number(toplam).toFixed(2) : ""].join("|");
-
             if (appendPath) {
-              const mevcut = new Set(allData.map(r => keyOf(r.tarih, r.araci_kurum, r.hisse, r.islem_tipi, r.lot_ham ?? r.lot, r.fiyat_ham ?? r.fiyat, r.toplam_deger)));
-              const yeniRows = rows.filter(r => !mevcut.has(keyOf(r.TARIH, r.ARACI_KURUM, r.HISSE, r.ISLEM_TIPI, r.LOT_SAYISI, r.FIYAT, r.TOPLAM_DEGER)));
+              const dosyaSayi = new Map();
+              const yeniRows = [];
+              for (const r of rows) {
+                const k = keyOf(r.TARIH, r.ARACI_KURUM, r.HISSE, r.ISLEM_TIPI, r.LOT_SAYISI, r.FIYAT, r.TOPLAM_DEGER);
+                const occ = dosyaSayi.get(k) || 0;
+                dosyaSayi.set(k, occ + 1);
+                if (occ >= (mevcutSayi.get(k) || 0)) yeniRows.push(r);
+              }
               totalSkipped += rows.length - yeniRows.length;
               if (!yeniRows.length) continue;
 
@@ -2194,6 +2300,10 @@
               }
               content += rowsToCsv(yeniRows, false);
               await ghPutFile(appendPath, content, `Otomatik eklendi: ${file.name} (${yeniRows.length} kayıt)`, sha);
+              for (const r of yeniRows) {
+                const k = keyOf(r.TARIH, r.ARACI_KURUM, r.HISSE, r.ISLEM_TIPI, r.LOT_SAYISI, r.FIYAT, r.TOPLAM_DEGER);
+                mevcutSayi.set(k, (mevcutSayi.get(k) || 0) + 1);
+              }
               totalAdded += yeniRows.length;
               continue;
             }
